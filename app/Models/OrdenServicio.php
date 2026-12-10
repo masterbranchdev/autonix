@@ -22,6 +22,13 @@ class OrdenServicio extends Model
 // LA MAGIA DEL FOLIO AUTOMÁTICO (Globalmente Único por Taller)
     protected static function booted()
     {
+        // Al quedar Lista/Entregada una orden Mayor/Menor, se genera su Próximo Servicio.
+        static::saved(function ($orden) {
+            if ($orden->wasChanged(['estatus', 'tipo_servicio']) || $orden->wasRecentlyCreated) {
+                app(\App\Services\Recordatorios\RecordatorioDesdeOrden::class)->handle($orden);
+            }
+        });
+
         static::creating(function ($orden) {
 
             if (empty($orden->token_url)) {

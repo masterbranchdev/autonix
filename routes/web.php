@@ -231,4 +231,18 @@ Route::get('/factura/{transaccion}/xml', function(Transaccion $transaccion) {
     abort(500, 'El servidor de Fiscal API respondió bien pero no devolvió el archivo en Base64.');
 })->name('descargar.factura.xml');
 
+// Sticker de próximo servicio (para el parabrisas), PDF 9x14 cm
+Route::get('/recordatorios/{recordatorio}/sticker', function (\App\Models\Recordatorio $recordatorio) {
+    if (auth()->user()->email !== 'admin@autonix.com.mx' && $recordatorio->taller_id !== auth()->user()->taller_id) {
+        abort(403, 'No tienes permiso para ver este recordatorio.');
+    }
+
+    $recordatorio->load(['ordenServicio', 'taller']);
+
+    return Pdf::loadView('pdf.sticker', ['recordatorio' => $recordatorio, 'taller' => $recordatorio->taller])
+        ->stream("sticker-proximo-servicio-{$recordatorio->id}.pdf");
+})->middleware(['auth'])->name('recordatorio.sticker');
+
+Route::post('/webhooks/zernio', \App\Http\Controllers\ZernioWebhookController::class)->name('webhooks.zernio');
+
 //require __DIR__.'/auth.php';

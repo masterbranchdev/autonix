@@ -158,6 +158,26 @@ class AdminPanelProvider extends PanelProvider
                                         </div>
                                     </div>
 
+                                    @if(auth()->user()->taller->recordatorios_activo)
+                                        @php
+                                            $tt = auth()->user()->taller;
+                                            $usados = $tt->mensajesDelMes();
+                                            $tope = max(1, (int) $tt->tope_mensajes_mensual);
+                                            $pct = (int) round($usados / $tope * 100);
+                                            $plusColor = $tt->zernio_necesita_reconexion ? "#dc2626" : ($pct >= config("recordatorios.alerta_porcentaje") ? "#f59e0b" : "#10b981");
+                                        @endphp
+                                        <div style="margin-bottom: 12px;">
+                                            <p style="font-size: 12px; color: #6b7280; margin-bottom: 4px; font-weight: 600;">Plus activo</p>
+                                            <div style="display: inline-flex; align-items: center; gap: 4px; background-color: #ecfdf5; padding: 4px 10px; border-radius: 9999px; font-size: 13px; font-weight: 500; color: #065f46;">
+                                                📲 Recordatorios WhatsApp
+                                            </div>
+                                            <p style="font-size: 12px; margin-top: 6px; color: {{ $plusColor }};">
+                                                {{ $usados }} / {{ $tope }} mensajes este mes
+                                                @if($tt->zernio_necesita_reconexion) · Reconexión necesaria @endif
+                                            </p>
+                                        </div>
+                                    @endif
+
                                     <div>
                                         <p style="font-size: 12px; color: #6b7280; margin-bottom: 4px; font-weight: 600;">Próximo Pago</p>
                                         <div style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: #111827;" class="dark:text-white">

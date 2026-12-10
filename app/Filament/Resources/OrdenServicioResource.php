@@ -90,6 +90,11 @@ class OrdenServicioResource extends Resource
                                 'placas' => $get('placas_vehiculo'),
                                 'kilometraje' => $get('kilometraje_vehiculo'),
                             ];
+                            // Historial: km de ESTA orden (vehiculos.kilometraje se sobrescribe)
+                            if (filled($get('kilometraje_vehiculo'))) {
+                                $record->updateQuietly(['kilometraje_servicio' => (int) $get('kilometraje_vehiculo')]);
+                                app(\App\Services\Recordatorios\RecordatorioDesdeOrden::class)->handle($record->refresh());
+                            }
                             // Si el vehículo no tenía cliente, se le asigna el elegido en la orden
                             if ($vehiculo && ! $vehiculo->cliente_id && $get('cliente_vehiculo_id')) {
                                 $datos['cliente_id'] = $get('cliente_vehiculo_id');
@@ -151,9 +156,19 @@ class OrdenServicioResource extends Resource
                             ->afterStateHydrated(function (callable $set, ?\App\Models\OrdenServicio $record) {
                                 // Si estás editando una orden existente, carga los datos guardados
                                 if ($record && $record->vehiculo) {
-                                    $set('kilometraje_vehiculo', $record->vehiculo->kilometraje);
+                                    $set('kilometraje_vehiculo', $record->kilometraje_servicio ?? $record->vehiculo->kilometraje);
                                 }
                             }),
+
+                        \Filament\Forms\Components\Select::make('tipo_servicio')
+                            ->label('Tipo de servicio')
+                            ->helperText('Mayor y Menor generan el recordatorio de próximo servicio.')
+                            ->options([
+                                'Menor' => 'Menor',
+                                'Mayor' => 'Mayor',
+                                'Otro' => 'Otro (reparación / revisión)',
+                            ])
+                            ->placeholder('Sin especificar'),
                     ])
                     // Se ocultan para no ensuciar la pantalla si aún no han seleccionado un auto
                     ->visible(fn (\Filament\Forms\Get $get) => filled($get('vehiculo_id'))),
@@ -757,6 +772,15 @@ class OrdenServicioResource extends Resource
                         ->icon('heroicon-o-printer')
                         ->color('success')
                         ->url(fn (\App\Models\OrdenServicio $record) => route('orden.imprimir', $record))
+                        ->openUrlInNewTab(),
+
+                    // Sticker del próximo servicio (solo si la orden ya generó su recordatorio)
+                    \Filament\Tables\Actions\Action::make('sticker')
+                        ->label('Imprimir sticker')
+                        ->icon('heroicon-o-ticket')
+                        ->color('gray')
+                        ->visible(fn (\App\Models\OrdenServicio $record) => \App\Models\Recordatorio::where('orden_servicio_id', $record->id)->exists())
+                        ->url(fn (\App\Models\OrdenServicio $record) => route('recordatorio.sticker', \App\Models\Recordatorio::where('orden_servicio_id', $record->id)->value('id')))
                         ->openUrlInNewTab(),
 
                     // EL BOTÓN MÁGICO DE WHATSAPP

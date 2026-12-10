@@ -113,6 +113,9 @@ class PerfilTaller extends Page
                                 $taller = auth()->user()->taller;
                                 $fecha = $taller->vencimiento_suscripcion ? \Carbon\Carbon::parse($taller->vencimiento_suscripcion)->format('d/m/Y') : 'No registrada';
                                 $plan = $taller->plan ?? 'Estándar';
+                                $plus = $taller->recordatorios_activo
+                                    ? '<p style="font-size: 0.875rem; color: #6b7280; margin-bottom: 0.5rem;">Plus: <strong style="color: #065f46;">📲 Recordatorios WhatsApp</strong> (' . $taller->mensajesDelMes() . ' / ' . $taller->tope_mensajes_mensual . ' mensajes este mes)</p>'
+                                    : '';
 
                                 $mensaje = urlencode("Hola equipo de Syntaro, quiero renovar mi suscripción de Autonix. Mi taller es: {$taller->nombre_comercial}");
                                 $whatsappUrl = "https://wa.me/528148234023?text={$mensaje}";
@@ -127,7 +130,7 @@ class PerfilTaller extends Page
                                             <p style="font-size: 0.875rem; color: #6b7280; margin-bottom: 0.5rem;" class="dark:text-gray-400">
                                                 Próximo pago:
                                                 <strong style="color: #111827;" class="dark:text-white">' . $fecha . '</strong>
-                                            </p>
+                                            </p>' . $plus . '
                                         </div>
 
                                         <!-- Botón de WhatsApp -->

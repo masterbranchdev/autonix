@@ -11,6 +11,8 @@ class Taller extends Model
 
     protected $casts = [
         'fecha_vencimiento' => 'datetime',
+        'recordatorios_activo' => 'boolean',
+        'zernio_necesita_reconexion' => 'boolean',
     ];
 
     protected $fillable = [
@@ -42,9 +44,43 @@ class Taller extends Model
         'regimen_fiscal',
         'fiscalapi_tenant_test',
         'fiscalapi_tenant_live',
+        'recordatorios_activo',
+        'zernio_profile_id',
+        'zernio_account_id',
+        'zernio_necesita_reconexion',
+        'tope_mensajes_mensual',
+        'mensajes_wa_mes',
+        'mensajes_wa_periodo',
+        'intervalo_km_menor',
+        'intervalo_km_mayor',
+        'intervalo_meses_menor',
+        'intervalo_meses_mayor',
+        'recordatorios_precio',
+        'recordatorios_contratado_at',
     ];
 
 
+
+    protected static function booted(): void
+    {
+        // Fecha en que se contrató el Plus de recordatorios
+        static::saving(function (Taller $taller) {
+            if ($taller->recordatorios_activo && ! $taller->recordatorios_contratado_at) {
+                $taller->recordatorios_contratado_at = now();
+            }
+        });
+    }
+
+    /** Mensajes de WhatsApp enviados en el mes en curso (el contador se reinicia al cambiar de mes). */
+    public function mensajesDelMes(): int
+    {
+        return $this->mensajes_wa_periodo === now()->format('Y-m') ? (int) $this->mensajes_wa_mes : 0;
+    }
+
+    public function usoRecordatorios()
+    {
+        return $this->hasMany(UsoRecordatorio::class);
+    }
 
     // 1. Le decimos el nombre exacto de la tabla en español
     protected $table = 'talleres';

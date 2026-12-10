@@ -26,12 +26,20 @@ class Recordatorio extends Model
         'enviar_whatsapp_automatico',
         'whatsapp_enviado_at',
         'whatsapp_job_id',
+        'whatsapp_message_id',
+        'whatsapp_estado',
+        'whatsapp_error',
+        'whatsapp_estado_at',
+        'km_servicio',
+        'km_proximo',
+        'tipo_servicio',
     ];
 
     protected $casts = [
         'fecha_programada' => 'date',
         'fecha_hora_cita' => 'datetime', // Transforma la fecha y hora correctamente
         'whatsapp_enviado_at' => 'datetime',
+        'whatsapp_estado_at' => 'datetime',
         'enviar_whatsapp_automatico' => 'boolean',
     ];
 

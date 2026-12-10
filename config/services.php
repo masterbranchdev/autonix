@@ -28,6 +28,20 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'zernio' => [
+        'api_key' => env('ZERNIO_API_KEY'),
+        'webhook_secret' => env('ZERNIO_WEBHOOK_SECRET'),
+        // Durante la rotación: el secret anterior sigue válido hasta que Zernio envíe con el nuevo.
+        'webhook_secret_previous' => env('ZERNIO_WEBHOOK_SECRET_PREVIOUS'),
+        'webhook_max_bytes' => (int) env('ZERNIO_WEBHOOK_MAX_BYTES', 1048576),
+        // Ignora eventos más viejos que N minutos (anti-replay). 0 = apagado.
+        'webhook_max_age_minutes' => (int) env('ZERNIO_WEBHOOK_MAX_AGE_MINUTES', 0),
+        'base_url' => env('ZERNIO_BASE_URL', 'https://zernio.com/api'),
+        // Template de WhatsApp aprobado en Meta para el recordatorio de próximo servicio.
+        'template_recordatorio' => env('ZERNIO_TEMPLATE_RECORDATORIO', 'recordatorio_proximo_servicio'),
+        'template_language' => env('ZERNIO_TEMPLATE_LANGUAGE', 'es_MX'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

@@ -57,9 +57,44 @@ class RecordatorioResource extends Resource
                     ->preload()
                     ->required(),
 
+                \Filament\Forms\Components\Select::make('preset')
+                    ->label('Servicio frecuente (vida útil estimada)')
+                    ->helperText('Rellena motivo, fecha y km estimados. Puedes ajustarlos después.')
+                    ->options(collect(config('recordatorios.presets'))->map(fn ($p) => $p['label'])->all())
+                    ->placeholder('Otro / escribir manualmente')
+                    ->dehydrated(false)
+                    ->live()
+                    ->afterStateUpdated(function (callable $set, \Filament\Forms\Get $get, ?string $state) {
+                        $preset = config("recordatorios.presets.{$state}");
+                        if (! $preset) {
+                            return;
+                        }
+                        $set('motivo', $preset['label']);
+                        $set('fecha_programada', now()->addMonths($preset['meses'])->toDateString());
+                        $kmActual = \App\Models\Vehiculo::find($get('vehiculo_id'))?->kilometraje;
+                        $set('km_servicio', $kmActual ?: null);
+                        $set('km_proximo', ($kmActual && $preset['km']) ? $kmActual + $preset['km'] : null);
+                    }),
+
                 \Filament\Forms\Components\DatePicker::make('fecha_programada')
                     ->label('¿Cuándo le toca regresar?')
                     ->required(),
+
+                \Filament\Forms\Components\TextInput::make('km_servicio')
+                    ->label('Km del servicio')
+                    ->numeric()->minValue(0)->suffix('Km'),
+
+                \Filament\Forms\Components\TextInput::make('km_proximo')
+                    ->label('Km del próximo servicio')
+                    ->numeric()->minValue(0)->suffix('Km'),
+
+                \Filament\Forms\Components\Toggle::make('enviar_whatsapp_automatico')
+                    ->label('Avisar al cliente por WhatsApp automáticamente')
+                    ->helperText(fn () => auth()->user()->taller?->recordatorios_activo
+                        ? 'Se envía unos días antes de la fecha.'
+                        : 'El servicio de recordatorios automáticos no está contratado.')
+                    ->default(fn () => (bool) auth()->user()->taller?->recordatorios_activo)
+                    ->disabled(fn () => ! auth()->user()->taller?->recordatorios_activo),
 
                 \Filament\Forms\Components\TextInput::make('motivo')
                     ->label('Servicio sugerido (Motivo)')
@@ -124,6 +159,16 @@ class RecordatorioResource extends Resource
                     ->label('Motivo')
                     ->wrap(),
 
+                \Filament\Tables\Columns\TextColumn::make('whatsapp_estado')
+                    ->label('WhatsApp')
+                    ->badge()
+                    ->placeholder('—')
+                    ->color(fn (?string $state) => match ($state) {
+                        'leido' => 'success', 'entregado' => 'info', 'enviado' => 'gray', 'fallido' => 'danger', default => 'gray',
+                    })
+                    ->tooltip(fn (\App\Models\Recordatorio $record) => $record->whatsapp_error)
+                    ->toggleable(),
+
                 \Filament\Tables\Columns\BadgeColumn::make('estatus')
                     ->colors([
                         'gray' => 'Pendiente',
@@ -187,6 +232,13 @@ class RecordatorioResource extends Resource
                 \Filament\Tables\Actions\ActionGroup::make([
 
                     \Filament\Tables\Actions\EditAction::make(),
+
+                    \Filament\Tables\Actions\Action::make('sticker')
+                        ->label('Imprimir sticker')
+                        ->icon('heroicon-o-printer')
+                        ->color('gray')
+                        ->url(fn (\App\Models\Recordatorio $record) => route('recordatorio.sticker', $record))
+                        ->openUrlInNewTab(),
 
                     \Filament\Tables\Actions\Action::make('gestionar')
                         ->label('Gestionar')

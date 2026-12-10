@@ -91,6 +91,18 @@ class TallerResource extends Resource
                         Forms\Components\DatePicker::make('vencimiento_suscripcion')
                             ->label('Próximo Corte / Fin de Suscripción'),
 
+                        // PLUS / COMPLEMENTO
+                        Forms\Components\Toggle::make('recordatorios_activo')
+                            ->label('➕ Plus: Recordatorios por WhatsApp')
+                            ->helperText('Avisa al cliente de su próximo servicio. Complemento de pago; configura Zernio más abajo.')
+                            ->inline(false)
+                            ->live(),
+
+                        Forms\Components\TextInput::make('recordatorios_precio')
+                            ->label('Precio mensual del Plus')
+                            ->numeric()->prefix('$')->suffix('MXN')->default(300)
+                            ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('recordatorios_activo')),
+
                         // EL BOTÓN DEL PÁNICO (Tu campo 'activo')
                         Forms\Components\Toggle::make('activo')
                             ->label('Taller Activo (Permitir acceso al sistema)')
@@ -132,6 +144,34 @@ class TallerResource extends Resource
                             ->label('Template ID: Recordatorio')
                             ->maxLength(255),
                     ])->columns(['default' => 1, 'md' => 3]), // Responsivo
+
+                // SECCIÓN: RECORDATORIOS DE PRÓXIMO SERVICIO (WhatsApp vía Zernio, servicio adicional)
+                Forms\Components\Section::make('Recordatorios de Próximo Servicio (Zernio)')
+                    ->description('Servicio adicional de pago. Envía WhatsApp automático al cliente antes de su próximo servicio.')
+                    ->collapsed()
+                    ->schema([
+                        Forms\Components\TextInput::make('zernio_profile_id')
+                            ->label('Zernio Profile ID')
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('zernio_account_id')
+                            ->label('Zernio Account ID (WhatsApp)')
+                            ->helperText('Opcional: si se deja vacío se resuelve solo desde el Profile ID.')
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('tope_mensajes_mensual')
+                            ->label('Tope de mensajes al mes')
+                            ->numeric()->minValue(0)->default(150),
+                        Forms\Components\TextInput::make('mensajes_wa_mes')
+                            ->label('Mensajes enviados este mes')
+                            ->numeric()->disabled()->dehydrated(false),
+                        Forms\Components\TextInput::make('intervalo_km_menor')
+                            ->label('Servicio menor: cada (km)')->numeric()->minValue(1)->default(5000),
+                        Forms\Components\TextInput::make('intervalo_meses_menor')
+                            ->label('Servicio menor: cada (meses)')->numeric()->minValue(1)->default(3),
+                        Forms\Components\TextInput::make('intervalo_km_mayor')
+                            ->label('Servicio mayor: cada (km)')->numeric()->minValue(1)->default(10000),
+                        Forms\Components\TextInput::make('intervalo_meses_mayor')
+                            ->label('Servicio mayor: cada (meses)')->numeric()->minValue(1)->default(6),
+                    ])->columns(['default' => 1, 'md' => 4]),
 
                 // --- NUEVA SECCIÓN: INTELIGENCIA ARTIFICIAL ---
                 Forms\Components\Section::make('Copiloto Inteligencia Artificial')
@@ -239,6 +279,11 @@ class TallerResource extends Resource
                         'danger' => 'premium',
                     ])
                     ->searchable(),
+
+                Tables\Columns\IconColumn::make('recordatorios_activo')
+                    ->label('Plus WhatsApp')
+                    ->boolean()
+                    ->toggleable(),
 
                 // --- NUEVA COLUMNA: CLIENTE DESDE ---
                 Tables\Columns\TextColumn::make('fecha_suscripcion')
