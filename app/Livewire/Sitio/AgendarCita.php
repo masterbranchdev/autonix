@@ -1,0 +1,248 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Livewire\Sitio;
+
+use App\Models\Articulo;
+use App\Models\Taller;
+use App\Services\Sitio\AgendarCita as CrearCita;
+use App\Services\Sitio\Disponibilidad;
+use App\Services\Sitio\HorarioNoDisponible;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\RateLimiter;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+/** Calendario público: servicio → fecha → hora → datos. Solo recibe horas libres; nunca consulta ni muestra clientes. */
+class AgendarCita extends Component
+{
+    #[Locked]
+    public int $tallerId;
+
+    /** 'dx' = No sé qué tiene / Diagnóstico; vacío = aún no elige. */
+    public string $servicio = '';
+
+    public string $mes = '';
+
+    public string $fecha = '';
+
+    public string $hora = '';
+
+    public string $nombre = '';
+
+    public string $telefono = '';
+
+    public string $correo = '';
+
+    public string $marca = '';
+
+    public string $modelo = '';
+
+    public string $anio = '';
+
+    public string $placas = '';
+
+    public string $notas = '';
+
+    /** Señuelo anti-bots: un humano no lo ve ni lo llena. */
+    public string $sitioWeb = '';
+
+    public bool $agendada = false;
+
+    public string $resumen = '';
+
+    public bool $confirmada = false;
+
+    public function mount(int $tallerId): void
+    {
+        $this->tallerId = $tallerId;
+        $this->mes = CarbonImmutable::today()->startOfMonth()->format('Y-m');
+    }
+
+    public function updatedServicio(): void
+    {
+        $this->reset('fecha', 'hora');
+    }
+
+    public function updatedFecha(): void
+    {
+        $this->reset('hora');
+    }
+
+    public function mesAnterior(): void
+    {
+        $nuevo = CarbonImmutable::createFromFormat('Y-m-d', $this->mes.'-01')->subMonth();
+
+        if ($nuevo->gte(CarbonImmutable::today()->startOfMonth())) {
+            $this->mes = $nuevo->format('Y-m');
+        }
+    }
+
+    public function mesSiguiente(): void
+    {
+        $nuevo = CarbonImmutable::createFromFormat('Y-m-d', $this->mes.'-01')->addMonth();
+
+        if ($nuevo->lte($this->agenda()->ultimoDia())) {
+            $this->mes = $nuevo->format('Y-m');
+        }
+    }
+
+    public function elegirFecha(string $fecha): void
+    {
+        $dia = $this->parseDia($fecha);
+
+        if ($dia !== null && $this->agenda()->horas($dia, $this->bloques()) !== []) {
+            $this->fecha = $dia->toDateString();
+            $this->hora = '';
+        }
+    }
+
+    public function elegirHora(string $hora): void
+    {
+        $dia = $this->parseDia($this->fecha);
+
+        if ($dia !== null && in_array($hora, $this->agenda()->horas($dia, $this->bloques()), true)) {
+            $this->hora = $hora;
+        }
+    }
+
+    public function agendar(): void
+    {
+        if ($this->sitioWeb !== '') {
+            $this->agendada = true; // un bot cree que funcionó; no se guarda nada
+
+            return;
+        }
+
+        $datos = $this->validate([
+            'servicio' => ['required', 'string'],
+            'fecha' => ['required', 'date_format:Y-m-d'],
+            'hora' => ['required', 'date_format:H:i'],
+            'nombre' => ['required', 'string', 'min:2', 'max:100'],
+            'telefono' => ['required', 'string', 'regex:/^[0-9+()\-\s]{10,20}$/'],
+            'correo' => ['required', 'email:rfc', 'max:120'],
+            'marca' => ['nullable', 'string', 'max:50'],
+            'modelo' => ['nullable', 'string', 'max:50'],
+            'anio' => ['nullable', 'integer', 'between:1950,'.((int) date('Y') + 1)],
+            'placas' => ['nullable', 'string', 'max:15'],
+            'notas' => ['nullable', 'string', 'max:500'],
+        ], [], [
+            'servicio' => 'servicio', 'fecha' => 'fecha', 'hora' => 'hora', 'nombre' => 'nombre', 'telefono' => 'teléfono', 'correo' => 'correo electrónico',
+            'marca' => 'marca', 'modelo' => 'modelo', 'anio' => 'año', 'placas' => 'placas', 'notas' => 'comentarios',
+        ]);
+
+        $llave = 'sitio-cita:'.request()->ip().':'.$this->tallerId;
+
+        if (RateLimiter::tooManyAttempts($llave, 5)) {
+            $this->addError('nombre', 'Demasiadas solicitudes. Intenta de nuevo más tarde.');
+
+            return;
+        }
+
+        RateLimiter::hit($llave, 3600);
+
+        if ($this->servicio !== 'dx' && $this->articulo() === null) {
+            $this->addError('servicio', 'Elige un servicio válido.');
+
+            return;
+        }
+
+        $taller = $this->taller();
+        $inicio = CarbonImmutable::createFromFormat('Y-m-d H:i', $datos['fecha'].' '.$datos['hora']);
+
+        try {
+            $cita = app(CrearCita::class)->crear($taller, $this->articulo(), $inicio, [
+                'nombre' => trim($datos['nombre']),
+                'telefono' => trim($datos['telefono']),
+                'correo' => trim($datos['correo']),
+                'marca' => filled($datos['marca']) ? trim($datos['marca']) : null,
+                'modelo' => filled($datos['modelo']) ? trim($datos['modelo']) : null,
+                'anio' => filled($datos['anio']) ? (int) $datos['anio'] : null,
+                'placas' => filled($datos['placas']) ? trim($datos['placas']) : null,
+                'notas' => filled($datos['notas']) ? trim($datos['notas']) : null,
+            ]);
+        } catch (HorarioNoDisponible) {
+            $this->reset('hora');
+            $this->addError('hora', 'Ese horario acaba de ocuparse. Elige otro.');
+
+            return;
+        }
+
+        $this->resumen = $cita->inicia_at->locale('es')->isoFormat('dddd D [de] MMMM, h:mm A');
+        $this->confirmada = $cita->estatus === 'Confirmada';
+        $this->agendada = true;
+    }
+
+    public function render(): View
+    {
+        $agenda = $this->agenda();
+        $bloques = $this->bloques();
+        $mes = CarbonImmutable::createFromFormat('Y-m-d', $this->mes.'-01');
+        $dia = $this->parseDia($this->fecha);
+
+        return view('livewire.sitio.agendar-cita', [
+            'servicios' => $this->servicios(),
+            'listo' => $this->servicio !== '',
+            'mesActual' => $mes,
+            'dias' => $this->servicio !== '' ? $agenda->diasDelMes($mes, $bloques) : [],
+            'horas' => $dia !== null && $this->servicio !== '' ? $agenda->horas($dia, $bloques) : [],
+            'puedeRetroceder' => $mes->gt(CarbonImmutable::today()->startOfMonth()),
+            'puedeAvanzar' => $mes->addMonth()->lte($agenda->ultimoDia()),
+        ]);
+    }
+
+    private function taller(): Taller
+    {
+        return Taller::query()->findOrFail($this->tallerId);
+    }
+
+    private function agenda(): Disponibilidad
+    {
+        return new Disponibilidad($this->taller());
+    }
+
+    private function articulo(): ?Articulo
+    {
+        if ($this->servicio === '' || $this->servicio === 'dx') {
+            return null;
+        }
+
+        return Articulo::query()
+            ->where('taller_id', $this->tallerId)
+            ->where('tipo', 'Servicio')
+            ->where('visible_en_sitio', true)
+            ->where('agendable', true)
+            ->find((int) $this->servicio);
+    }
+
+    private function bloques(): int
+    {
+        return $this->agenda()->bloques($this->articulo());
+    }
+
+    /** @return Collection<int, Articulo> */
+    private function servicios(): Collection
+    {
+        return Articulo::query()
+            ->where('taller_id', $this->tallerId)
+            ->where('tipo', 'Servicio')
+            ->where('visible_en_sitio', true)
+            ->where('agendable', true)
+            ->orderBy('nombre')
+            ->get(['id', 'nombre', 'duracion_minutos']);
+    }
+
+    private function parseDia(string $fecha): ?CarbonImmutable
+    {
+        try {
+            $dia = CarbonImmutable::createFromFormat('!Y-m-d', $fecha);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $dia !== false && $dia->toDateString() === $fecha ? $dia : null;
+    }
+}

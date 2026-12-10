@@ -48,6 +48,24 @@ class ArticuloResource extends Resource
                 \Filament\Forms\Components\TextInput::make('stock')->numeric()->default(0)
                     ->hidden(fn (\Filament\Forms\Get $get) => !$get('maneja_stock')),
 
+                // --- SITIO WEB PÚBLICO (solo para talleres con el sitio habilitado) ---
+                \Filament\Forms\Components\Section::make('Sitio web y citas en línea')
+                    ->icon('heroicon-o-globe-alt')
+                    ->visible(fn (\Filament\Forms\Get $get) => (bool) auth()->user()->taller?->sitio_activo && $get('tipo') === 'Servicio')
+                    ->schema([
+                        \Filament\Forms\Components\Toggle::make('visible_en_sitio')->label('Mostrar en el sitio web')->live(),
+                        \Filament\Forms\Components\Toggle::make('agendable')->label('Se puede agendar en línea')
+                            ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('visible_en_sitio')),
+                        \Filament\Forms\Components\TextInput::make('duracion_minutos')->label('Duración estimada (min)')->numeric()->minValue(5)->maxValue(1440)
+                            ->helperText('Déjalo vacío si no se puede saber: se mostrará "por definir tras diagnóstico" y solo ocupará un horario de recepción.'),
+                        \Filament\Forms\Components\Textarea::make('descripcion')->label('Descripción pública')->rows(2)->maxLength(300)->columnSpanFull(),
+                        \Filament\Forms\Components\FileUpload::make('imagen')->label('Imagen')
+                            ->disk('s3')->directory('talleres/'.auth()->user()->taller_id.'/sitio')->visibility('public')
+                            ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(3072)
+                            ->imageResizeMode('cover')->imageResizeTargetWidth('800')->imageResizeTargetHeight('600')
+                            ->columnSpanFull(),
+                    ])->columns(2),
+
                 // --- AQUÍ VA LA SECCIÓN FISCAL (Dentro del Formulario) ---
                 \Filament\Forms\Components\Section::make('Configuración Fiscal (Opcional)')
                     ->icon('heroicon-o-calculator')

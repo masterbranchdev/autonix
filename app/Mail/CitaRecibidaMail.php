@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Mail;
+
+use App\Models\Cita;
+use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Support\Facades\URL;
+
+/** Correo al cliente con el estado de su cita (recibida / confirmada). */
+class CitaRecibidaMail extends Mailable
+{
+    public function __construct(public Cita $cita) {}
+
+    public function envelope(): Envelope
+    {
+        $estado = $this->cita->estatus === 'Confirmada' ? 'confirmada' : 'recibida';
+
+        return new Envelope(subject: "Tu cita en {$this->cita->taller->nombre_comercial} fue {$estado}");
+    }
+
+    public function content(): Content
+    {
+        return new Content(view: 'emails.cita', with: [
+            'cita' => $this->cita,
+            'urlCorreo' => URL::temporarySignedRoute('sitio.correo', now()->addDays(14), ['cita' => $this->cita->getKey()]),
+            'taller' => $this->cita->taller,
+            'confirmada' => $this->cita->estatus === 'Confirmada',
+            'cuando' => $this->cita->inicia_at->locale('es')->isoFormat('dddd D [de] MMMM [a las] h:mm A'),
+            'servicio' => $this->cita->es_diagnostico ? 'Diagnóstico' : (string) ($this->cita->articulo?->nombre ?? 'Servicio'),
+        ]);
+    }
+}

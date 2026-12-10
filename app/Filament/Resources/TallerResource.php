@@ -103,6 +103,17 @@ class TallerResource extends Resource
                             ->numeric()->prefix('$')->suffix('MXN')->default(300)
                             ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('recordatorios_activo')),
 
+                        Forms\Components\Toggle::make('sitio_activo')
+                            ->label('🌐 Plus: Sitio web y citas en línea')
+                            ->helperText('Complemento de pago, independiente del Plus WhatsApp. El taller lo configura y publica desde "Sitio Web" (/t/{slug}).')
+                            ->inline(false)
+                            ->live(),
+
+                        Forms\Components\TextInput::make('sitio_precio')
+                            ->label('Precio mensual del Plus Sitio Web')
+                            ->numeric()->prefix('$')->suffix('MXN')->default(299)
+                            ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('sitio_activo')),
+
                         // EL BOTÓN DEL PÁNICO (Tu campo 'activo')
                         Forms\Components\Toggle::make('activo')
                             ->label('Taller Activo (Permitir acceso al sistema)')
@@ -279,6 +290,11 @@ class TallerResource extends Resource
                         'danger' => 'premium',
                     ])
                     ->searchable(),
+
+                Tables\Columns\IconColumn::make('sitio_activo')
+                    ->label('Plus Sitio Web')
+                    ->boolean()
+                    ->toggleable(),
 
                 Tables\Columns\IconColumn::make('recordatorios_activo')
                     ->label('Plus WhatsApp')

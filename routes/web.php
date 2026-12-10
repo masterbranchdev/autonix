@@ -246,3 +246,14 @@ Route::get('/recordatorios/{recordatorio}/sticker', function (\App\Models\Record
 Route::post('/webhooks/zernio', \App\Http\Controllers\ZernioWebhookController::class)->name('webhooks.zernio');
 
 //require __DIR__.'/auth.php';
+
+// Enlace firmado del correo de la cita: verifica el correo del visitante
+Route::get('/t/cita/{cita}/correo', [\App\Http\Controllers\SitioController::class, 'verificarCorreo'])
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('sitio.correo');
+
+// Sitio público de cada taller (solo se sirve si el taller lo tiene habilitado y publicado)
+Route::get('/t/{slug}', [\App\Http\Controllers\SitioController::class, 'show'])
+    ->where('slug', '[a-z0-9-]+')
+    ->middleware('throttle:60,1')
+    ->name('sitio.show');

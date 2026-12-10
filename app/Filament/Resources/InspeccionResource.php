@@ -371,6 +371,9 @@ class InspeccionResource extends Resource
                         ->url(fn (\App\Models\Inspeccion $record) => route('inspeccion.imprimir', $record))
                         ->openUrlInNewTab(),
 
+                    // Correo (solo si el cliente tiene correo); el botón de WhatsApp sigue igual
+                    \App\Services\Correo\EnvioAlCliente::accion('inspeccion', 'Enviar inspección por correo', fn (\App\Models\Inspeccion $r) => $r->ordenServicio, fn (\App\Models\Inspeccion $r) => ! is_null($r->orden_servicio_id) && auth()->user()->hasRole(['Admin Taller', 'admin taller', 'super_admin'])),
+
                     // EL BOTÓN MÁGICO DE WHATSAPP PARA LA INSPECCIÓN
                     \Filament\Tables\Actions\Action::make('whatsapp')
                         ->label('WhatsApp')

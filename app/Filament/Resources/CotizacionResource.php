@@ -556,6 +556,9 @@ class CotizacionResource extends Resource
                         ->url(fn (\App\Models\Cotizacion $record) => route('cotizacion.imprimir', $record))
                         ->openUrlInNewTab(),
 
+                    // Correo (solo si el cliente tiene correo); el botón de WhatsApp sigue igual
+                    \App\Services\Correo\EnvioAlCliente::accion('cotizacion', 'Enviar presupuesto por correo', fn (\App\Models\Cotizacion $r) => $r->ordenServicio, fn (\App\Models\Cotizacion $r) => ! is_null($r->orden_servicio_id)),
+
                     \Filament\Tables\Actions\Action::make('whatsapp')
                         ->label('WhatsApp')
                         ->icon('heroicon-o-chat-bubble-left-right')

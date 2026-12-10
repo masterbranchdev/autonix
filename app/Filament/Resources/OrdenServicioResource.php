@@ -783,6 +783,10 @@ class OrdenServicioResource extends Resource
                         ->url(fn (\App\Models\OrdenServicio $record) => route('recordatorio.sticker', \App\Models\Recordatorio::where('orden_servicio_id', $record->id)->value('id')))
                         ->openUrlInNewTab(),
 
+                    // Correo (solo si el cliente tiene correo); los botones de WhatsApp siguen igual
+                    \App\Services\Correo\EnvioAlCliente::accion('orden', 'Enviar seguimiento por correo', fn (\App\Models\OrdenServicio $r) => $r),
+                    \App\Services\Correo\EnvioAlCliente::accion('listo', 'Avisar por correo que está Listo', fn (\App\Models\OrdenServicio $r) => $r, fn (\App\Models\OrdenServicio $r) => $r->estatus === 'Listo'),
+
                     // EL BOTÓN MÁGICO DE WHATSAPP
                     \Filament\Tables\Actions\Action::make('whatsapp')
                         ->label('WhatsApp')

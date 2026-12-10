@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Sitio;
+
+use App\Models\Articulo;
+use App\Models\Cita;
+use App\Models\Cliente;
+use App\Models\Taller;
+use App\Models\Vehiculo;
+use App\Services\Messaging\Zernio\ZernioService;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Crea la cita que pide un visitante del sitio público. El visitante nunca ve ni elige datos de clientes: el servidor
+ * busca, dentro del mismo taller, un cliente con ese teléfono (y, de ese cliente, un vehículo con esas placas) y los vincula
+ * en silencio. La cita queda "Pendiente" (o "Confirmada" si el taller eligió confirmación automática); la respuesta al visitante es siempre la misma.
+ */
+final class AgendarCita
+{
+    /**
+     * @param  array{nombre: string, telefono: string, correo?: ?string, marca?: ?string, modelo?: ?string, anio?: ?int, placas?: ?string, notas?: ?string}  $datos
+     *
+     * @throws HorarioNoDisponible
+     */
+    public function crear(Taller $taller, ?Articulo $articulo, CarbonImmutable $inicio, array $datos): Cita
+    {
+        $cita = DB::transaction(function () use ($taller, $articulo, $inicio, $datos): Cita {
+            // Serializa las reservas del taller para que dos visitantes no tomen el mismo hueco.
+            $taller = Taller::query()->whereKey($taller->getKey())->lockForUpdate()->firstOrFail();
+
+            $agenda = new Disponibilidad($taller);
+            $bloques = $agenda->bloques($articulo);
+
+            if (! $agenda->habilitada() || ! $agenda->libre($inicio, $bloques)) {
+                throw new HorarioNoDisponible('Ese horario ya no está disponible.');
+            }
+
+            [$cliente, $vehiculo] = $this->identificar($taller, $datos['telefono'], $datos['placas'] ?? null);
+
+            return Cita::create([
+                'taller_id' => $taller->getKey(),
+                'articulo_id' => $articulo?->getKey(),
+                'cliente_id' => $cliente?->getKey(),
+                'vehiculo_id' => $vehiculo?->getKey(),
+                'nombre' => $datos['nombre'],
+                'telefono' => $datos['telefono'],
+                'correo' => isset($datos['correo']) ? strtolower($datos['correo']) : null,
+                'vehiculo_marca' => $datos['marca'] ?? null,
+                'vehiculo_modelo' => $datos['modelo'] ?? null,
+                'vehiculo_anio' => $datos['anio'] ?? null,
+                'vehiculo_placas' => isset($datos['placas']) ? self::placas($datos['placas']) : null,
+                'notas' => $datos['notas'] ?? null,
+                'es_diagnostico' => $articulo === null,
+                'inicia_at' => $inicio,
+                'termina_at' => $inicio->addMinutes($agenda->intervalo() * $bloques),
+                'estatus' => $taller->agenda_confirmacion === 'automatica' ? 'Confirmada' : 'Pendiente',
+                'origen' => 'sitio',
+            ]);
+        });
+
+        // Avisar nunca debe tumbar la reserva ya guardada.
+        try {
+            NotificarCita::enviar($cita->load('taller', 'articulo'));
+            app(NotificarClienteCita::class)->enviar($cita);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return $cita;
+    }
+
+    /** @return array{0: ?Cliente, 1: ?Vehiculo} solo si hay UN cliente inequívoco con ese teléfono en este taller */
+    private function identificar(Taller $taller, string $telefono, ?string $placas): array
+    {
+        $normal = ZernioService::normalizePhone($telefono);
+
+        if ($normal === null) {
+            return [null, null];
+        }
+
+        $ultimos = substr($normal, -10);
+
+        $coincidencias = Cliente::query()
+            ->where('taller_id', $taller->getKey())
+            ->where('telefono', 'like', '%'.substr($ultimos, -4).'%')
+            ->limit(50)
+            ->get()
+            ->filter(fn (Cliente $c): bool => substr((string) preg_replace('/\D+/', '', (string) $c->telefono), -10) === $ultimos);
+
+        if ($coincidencias->count() !== 1) {
+            return [null, null];
+        }
+
+        $cliente = $coincidencias->first();
+        $vehiculo = null;
+
+        if (filled($placas)) {
+            $buscada = self::placas($placas);
+            $vehiculo = Vehiculo::query()
+                ->where('taller_id', $taller->getKey())
+                ->where('cliente_id', $cliente->getKey())
+                ->get()
+                ->first(fn (Vehiculo $v): bool => self::placas((string) $v->placas) === $buscada);
+        }
+
+        return [$cliente, $vehiculo];
+    }
+
+    public static function placas(string $placas): string
+    {
+        return strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $placas));
+    }
+}
