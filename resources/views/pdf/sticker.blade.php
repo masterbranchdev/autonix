@@ -23,17 +23,17 @@
     body { margin: 0; font-family: DejaVu Sans, sans-serif; color: #111; }
     table { border-collapse: collapse; width: 100%; }
     td { padding: 0; }
-    .titulo { background: #14213d; color: #fff; text-align: center; font-weight: bold; font-size: 15pt; padding: 10pt 6pt; line-height: 1.15; }
-    .rojo { background: #d62839; color: #fff; font-weight: bold; font-size: 11pt; text-align: center; width: 38%; padding: 6pt; }
-    .azul { background: #14213d; color: #fff; font-weight: bold; font-size: 10pt; text-align: center; width: 38%; padding: 6pt; }
-    .dato { background: #fde8e8; padding: 5pt 8pt; font-size: 8pt; }
-    .dato b { font-size: 14pt; color: #14213d; }
-    .sep { height: 6pt; background: #14213d; }
-    .tipo { background: #fde8e8; font-size: 18pt; font-weight: bold; color: #14213d; text-align: center; padding: 8pt; }
-    .cta { background: #d62839; color: #fff; text-align: center; font-weight: bold; font-size: 12pt; padding: 6pt; }
-    .pie { text-align: center; padding: 8pt 6pt; font-size: 9pt; }
-    .pie .nombre { font-weight: bold; font-size: 11pt; color: #14213d; }
-    .pie .tel { font-weight: bold; font-size: 14pt; margin-top: 4pt; }
+    .titulo { background: #14213d; color: #fff; text-align: center; font-weight: bold; font-size: 13pt; padding: 6pt 6pt; line-height: 1.1; }
+    .rojo { background: #d62839; color: #fff; font-weight: bold; font-size: 10pt; text-align: center; width: 38%; padding: 3pt; }
+    .azul { background: #14213d; color: #fff; font-weight: bold; font-size: 9pt; text-align: center; width: 38%; padding: 3pt; }
+    .dato { background: #fde8e8; padding: 2pt 8pt; font-size: 7pt; line-height: 1.1; }
+    .dato b { font-size: 12pt; color: #14213d; }
+    .sep { height: 4pt; line-height: 4pt; font-size: 0; background: #14213d; }
+    .tipo { background: #fde8e8; font-size: 14pt; font-weight: bold; color: #14213d; text-align: center; padding: 4pt; line-height: 1.2; }
+    .cta { background: #d62839; color: #fff; text-align: center; font-weight: bold; font-size: 10pt; padding: 4pt; }
+    .pie { text-align: center; padding: 4pt 6pt; font-size: 9pt; page-break-inside: avoid; }
+    .pie .nombre { font-weight: bold; font-size: 10pt; color: #14213d; }
+    .pie .tel { font-weight: bold; font-size: 13pt; margin-top: 2pt; }
 </style>
 </head>
 <body>
@@ -61,7 +61,7 @@
 
 <div class="pie">
     @if($logoBase64)
-        <img src="{{ $logoBase64 }}" style="max-height: 44pt; max-width: 150pt;"><br>
+        <img src="{{ $logoBase64 }}" style="max-height: 34pt; max-width: 150pt;"><br>
     @endif
     <div class="nombre">{{ $taller->nombre_comercial }}</div>
     @if($contacto)
