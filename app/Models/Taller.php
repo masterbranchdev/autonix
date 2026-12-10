@@ -71,6 +71,14 @@ class Taller extends Model
         });
     }
 
+    /** El Plus de recordatorios solo se puede usar si está contratado y la suscripción del taller está al corriente. */
+    public function plusRecordatoriosVigente(): bool
+    {
+        return (bool) $this->recordatorios_activo
+            && (bool) $this->activo
+            && (! $this->vencimiento_suscripcion || \Illuminate\Support\Carbon::parse($this->vencimiento_suscripcion)->endOfDay()->isFuture());
+    }
+
     /** Mensajes de WhatsApp enviados en el mes en curso (el contador se reinicia al cambiar de mes). */
     public function mensajesDelMes(): int
     {

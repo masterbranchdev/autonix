@@ -90,11 +90,11 @@ class RecordatorioResource extends Resource
 
                 \Filament\Forms\Components\Toggle::make('enviar_whatsapp_automatico')
                     ->label('Avisar al cliente por WhatsApp automáticamente')
-                    ->helperText(fn () => auth()->user()->taller?->recordatorios_activo
+                    ->helperText(fn () => auth()->user()->taller?->plusRecordatoriosVigente()
                         ? 'Se envía unos días antes de la fecha.'
                         : 'El servicio de recordatorios automáticos no está contratado.')
-                    ->default(fn () => (bool) auth()->user()->taller?->recordatorios_activo)
-                    ->disabled(fn () => ! auth()->user()->taller?->recordatorios_activo),
+                    ->default(fn () => (bool) auth()->user()->taller?->plusRecordatoriosVigente())
+                    ->disabled(fn () => ! auth()->user()->taller?->plusRecordatoriosVigente()),
 
                 \Filament\Forms\Components\TextInput::make('motivo')
                     ->label('Servicio sugerido (Motivo)')
@@ -167,6 +167,7 @@ class RecordatorioResource extends Resource
                         'leido' => 'success', 'entregado' => 'info', 'enviado' => 'gray', 'fallido' => 'danger', default => 'gray',
                     })
                     ->tooltip(fn (\App\Models\Recordatorio $record) => $record->whatsapp_error)
+                    ->visible(fn () => (bool) auth()->user()->taller?->plusRecordatoriosVigente())
                     ->toggleable(),
 
                 \Filament\Tables\Columns\BadgeColumn::make('estatus')

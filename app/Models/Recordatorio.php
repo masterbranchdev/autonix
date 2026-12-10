@@ -43,6 +43,15 @@ class Recordatorio extends Model
         'enviar_whatsapp_automatico' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (Recordatorio $r) {
+            if ($r->enviar_whatsapp_automatico && ! $r->taller?->plusRecordatoriosVigente()) {
+                $r->enviar_whatsapp_automatico = false;
+            }
+        });
+    }
+
     // Relaciones
     public function taller()
     {

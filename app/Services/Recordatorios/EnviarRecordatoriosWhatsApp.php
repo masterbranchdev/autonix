@@ -31,7 +31,11 @@ class EnviarRecordatoriosWhatsApp
             ->whereNull('whatsapp_enviado_at')
             ->whereDate('fecha_programada', '<=', today()->addDays((int) config('recordatorios.dias_anticipacion')))
             ->whereDate('fecha_programada', '>=', today()->subDays((int) config('recordatorios.dias_gracia_vencido')))
-            ->whereHas('taller', fn ($q) => $q->where('recordatorios_activo', true)->where('zernio_necesita_reconexion', false))
+            ->whereHas('taller', fn ($q) => $q
+                ->where('recordatorios_activo', true)
+                ->where('activo', true)
+                ->where('zernio_necesita_reconexion', false)
+                ->where(fn ($q) => $q->whereNull('vencimiento_suscripcion')->orWhereDate('vencimiento_suscripcion', '>=', today())))
             ->orderBy('fecha_programada')
             ->chunkById(100, function ($lote) use (&$stats, &$topados): void {
                 foreach ($lote as $r) {

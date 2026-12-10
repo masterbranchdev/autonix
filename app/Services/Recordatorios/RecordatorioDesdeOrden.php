@@ -49,7 +49,7 @@ class RecordatorioDesdeOrden
                 'tipo_servicio' => $orden->tipo_servicio,
                 'km_servicio' => $km,
                 'km_proximo' => $km ? $km + $intervaloKm : null,
-                'enviar_whatsapp_automatico' => (bool) $taller->recordatorios_activo,
+                'enviar_whatsapp_automatico' => $taller->plusRecordatoriosVigente(),
             ],
         );
     }
