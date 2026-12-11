@@ -69,6 +69,9 @@
     @endif
     @if ($logo)<link rel="icon" href="{{ $logo }}">@endif
     @if ($heroImagen)<link rel="preload" as="image" href="{{ $heroImagen }}" fetchpriority="high">@endif
+    <meta name="color-scheme" content="dark">
+    {{-- Crítico: el inicio siempre abre oscuro, aunque el CSS tarde o venga de caché viejo. --}}
+    <style>html,body{background:#060708;color:#f3f1ec}.sx-hero{background:#060708;color:#f3f1ec}</style>
     <script>document.documentElement.className = 'js'</script>
     @vite(['resources/css/sitio.css', 'resources/js/sitio.js'])
     <script type="application/ld+json">{!! json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
