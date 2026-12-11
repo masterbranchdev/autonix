@@ -264,6 +264,7 @@ class AgendarCita extends Component
             ->where('tipo', 'Servicio')
             ->where('visible_en_sitio', true)
             ->where('agendable', true)
+            ->orderBy('orden_sitio')
             ->orderBy('nombre')
             ->get(['id', 'nombre', 'duracion_minutos']);
     }
