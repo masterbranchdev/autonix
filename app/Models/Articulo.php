@@ -21,6 +21,7 @@ class Articulo extends Model {
         'descripcion',
         'duracion_minutos',
         'cupo_diario',
+        'orden_sitio',
         'confirmacion_automatica',
         'visible_en_sitio',
         'agendable',

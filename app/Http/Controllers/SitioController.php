@@ -48,17 +48,19 @@ class SitioController extends Controller
             ->where('taller_id', $taller->getKey())
             ->where('tipo', 'Servicio')
             ->where('visible_en_sitio', true)
+            ->orderBy('orden_sitio')
             ->orderBy('nombre')
             ->limit(60)
             ->get()
             ->map(fn (Articulo $a): array => [
                 'id' => (int) $a->getKey(),
                 'agendable' => (bool) $a->agendable,
+                'cupo_limitado' => (bool) $a->agendable && ! $a->confirmacion_automatica,
                 'nombre' => (string) $a->nombre,
                 'descripcion' => filled($a->descripcion) ? (string) $a->descripcion : null,
                 'precio' => match (true) {
                     $a->precio === null => null,
-                    (float) $a->precio <= 0 => 'Sin costo',
+                    (float) $a->precio <= 0 => '¡Sin costo!',
                     default => ($a->precio_desde ? 'Desde ' : '').'$'.number_format((float) $a->precio, (float) $a->precio == floor((float) $a->precio) ? 0 : 2),
                 },
                 'duracion' => $a->duracion_minutos ? (int) $a->duracion_minutos : null,

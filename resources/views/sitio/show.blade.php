@@ -227,7 +227,12 @@
                                     @endif
                                 </div>
                             </div>
-                            @if ($s['precio'])<span class="sx-row__price">{{ $s['precio'] }}</span>@endif
+                            @if ($s['precio'] || $s['cupo_limitado'])
+                                <div class="sx-row__side">
+                                    @if ($s['precio'])<span class="sx-row__price">{{ $s['precio'] }}</span>@endif
+                                    @if ($s['cupo_limitado'])<span class="sx-badge-cupo"><x-sitio.icon name="clock" />¡Cupo limitado! Agenda ya</span>@endif
+                                </div>
+                            @endif
 
                             <template data-svc="{{ $n }}">
                                 <div class="sx-modal__media">
@@ -241,6 +246,7 @@
                                         @if ($s['precio'])<span class="sx-price">{{ $s['precio'] }}</span>@endif
                                         <span class="sx-dur"><x-sitio.icon name="clock" />{{ $s['duracion'] ? "~{$s['duracion']} min" : 'Duración por definir tras diagnóstico' }}</span>
                                     </div>
+                                    @if ($s['cupo_limitado'])<span class="sx-badge-cupo"><x-sitio.icon name="clock" />¡Cupo limitado! Agenda ya</span>@endif
                                     @if (filled($s['descripcion']))<div class="sx-modal__text">{!! nl2br(e($s['descripcion'])) !!}</div>@endif
                                     @if ($agendar)
                                         <button type="button" class="sx-btn" data-agendar="{{ $s['id'] }}"><span>Agendar este servicio</span><x-sitio.icon name="arrow" /></button>

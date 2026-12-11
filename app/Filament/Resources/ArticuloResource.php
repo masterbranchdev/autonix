@@ -56,6 +56,9 @@ class ArticuloResource extends Resource
                         \Filament\Forms\Components\Toggle::make('visible_en_sitio')->label('Mostrar en el sitio web')->live(),
                         \Filament\Forms\Components\Toggle::make('agendable')->label('Se puede agendar en línea')
                             ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('visible_en_sitio')),
+                        \Filament\Forms\Components\TextInput::make('orden_sitio')->label('Posición en el sitio')->numeric()->minValue(0)->maxValue(9999)->default(0)
+                            ->helperText('Define el orden del catálogo: el número menor aparece primero (1, 2, 3…). Con el mismo número se ordenan por nombre.')
+                            ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('visible_en_sitio')),
                         \Filament\Forms\Components\Toggle::make('precio_desde')->label('Mostrar precio como "Desde"')
                             ->helperText('Úsalo si el costo varía: en el sitio aparecerá "Desde $X" con el Precio Base.')
                             ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('visible_en_sitio')),
