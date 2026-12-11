@@ -37,15 +37,13 @@ class AgendarCita extends Component
 
     public string $correo = '';
 
-    public string $marca = '';
-
-    public string $modelo = '';
-
-    public string $anio = '';
-
-    public string $placas = '';
-
     public string $notas = '';
+
+    /** '' = sin elegir, 'otro' = vehículo no registrado, o id de un vehículo del cliente. */
+    public string $vehiculo = '';
+
+    /** Vehículos encontrados por teléfono (solo etiquetas parciales). Se revalida el id al guardar. @var list<array{id: int, etiqueta: string}> */
+    public array $vehiculos = [];
 
     /** Señuelo anti-bots: un humano no lo ve ni lo llena. */
     public string $sitioWeb = '';
@@ -124,14 +122,11 @@ class AgendarCita extends Component
             'nombre' => ['required', 'string', 'min:2', 'max:100'],
             'telefono' => ['required', 'string', 'regex:/^[0-9+()\-\s]{10,20}$/'],
             'correo' => ['required', 'email:rfc', 'max:120'],
-            'marca' => ['nullable', 'string', 'max:50'],
-            'modelo' => ['nullable', 'string', 'max:50'],
-            'anio' => ['nullable', 'integer', 'between:1950,'.((int) date('Y') + 1)],
-            'placas' => ['nullable', 'string', 'max:15'],
             'notas' => ['nullable', 'string', 'max:500'],
+            'vehiculo' => ['nullable', 'string', 'max:10'],
         ], [], [
             'servicio' => 'servicio', 'fecha' => 'fecha', 'hora' => 'hora', 'nombre' => 'nombre', 'telefono' => 'teléfono', 'correo' => 'correo electrónico',
-            'marca' => 'marca', 'modelo' => 'modelo', 'anio' => 'año', 'placas' => 'placas', 'notas' => 'comentarios',
+            'notas' => 'comentarios',
         ]);
 
         $llave = 'sitio-cita:'.request()->ip().':'.$this->tallerId;
@@ -158,10 +153,7 @@ class AgendarCita extends Component
                 'nombre' => trim($datos['nombre']),
                 'telefono' => trim($datos['telefono']),
                 'correo' => trim($datos['correo']),
-                'marca' => filled($datos['marca']) ? trim($datos['marca']) : null,
-                'modelo' => filled($datos['modelo']) ? trim($datos['modelo']) : null,
-                'anio' => filled($datos['anio']) ? (int) $datos['anio'] : null,
-                'placas' => filled($datos['placas']) ? trim($datos['placas']) : null,
+                'vehiculo_id' => ctype_digit($this->vehiculo) ? (int) $this->vehiculo : null,
                 'notas' => filled($datos['notas']) ? trim($datos['notas']) : null,
             ]);
         } catch (HorarioNoDisponible) {
@@ -202,6 +194,32 @@ class AgendarCita extends Component
     private function agenda(): Disponibilidad
     {
         return new Disponibilidad($this->taller());
+    }
+
+    public function updatedTelefono(): void
+    {
+        $this->reset('vehiculo');
+        $this->vehiculos = $this->buscarVehiculos();
+    }
+
+    /** @return list<array{id: int, etiqueta: string}> */
+    private function buscarVehiculos(): array
+    {
+        $digitos = preg_replace('/\D+/', '', $this->telefono);
+
+        if (strlen($digitos) < 10) {
+            return [];
+        }
+
+        $llave = 'sitio-vehiculos:'.request()->ip().':'.$this->tallerId;
+
+        if (RateLimiter::tooManyAttempts($llave, 15)) {
+            return [];
+        }
+
+        RateLimiter::hit($llave, 3600);
+
+        return app(CrearCita::class)->vehiculosPorTelefono($this->taller(), $this->telefono);
     }
 
     private function articulo(): ?Articulo

@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 final class AgendarCita
 {
     /**
-     * @param  array{nombre: string, telefono: string, correo?: ?string, marca?: ?string, modelo?: ?string, anio?: ?int, placas?: ?string, notas?: ?string}  $datos
+     * @param  array{nombre: string, telefono: string, correo?: ?string, marca?: ?string, modelo?: ?string, anio?: ?int, placas?: ?string, notas?: ?string, vehiculo_id?: ?int}  $datos
      *
      * @throws HorarioNoDisponible
      */
@@ -39,6 +39,21 @@ final class AgendarCita
             }
 
             [$cliente, $vehiculo] = $this->identificar($taller, $datos['telefono'], $datos['placas'] ?? null);
+
+            // Vehículo elegido de la lista: solo vale si pertenece al cliente identificado por ese teléfono.
+            if ($cliente !== null && filled($datos['vehiculo_id'] ?? null)) {
+                $vehiculo = Vehiculo::query()
+                    ->where('taller_id', $taller->getKey())
+                    ->where('cliente_id', $cliente->getKey())
+                    ->find((int) $datos['vehiculo_id']);
+
+                if ($vehiculo !== null) {
+                    $datos['marca'] = $vehiculo->marca;
+                    $datos['modelo'] = $vehiculo->modelo;
+                    $datos['anio'] = $vehiculo->anio;
+                    $datos['placas'] = $vehiculo->placas;
+                }
+            }
 
             return Cita::create([
                 'taller_id' => $taller->getKey(),
@@ -75,26 +90,12 @@ final class AgendarCita
     /** @return array{0: ?Cliente, 1: ?Vehiculo} solo si hay UN cliente inequívoco con ese teléfono en este taller */
     private function identificar(Taller $taller, string $telefono, ?string $placas): array
     {
-        $normal = ZernioService::normalizePhone($telefono);
+        $cliente = $this->clienteDe($taller, $telefono);
 
-        if ($normal === null) {
+        if ($cliente === null) {
             return [null, null];
         }
 
-        $ultimos = substr($normal, -10);
-
-        $coincidencias = Cliente::query()
-            ->where('taller_id', $taller->getKey())
-            ->where('telefono', 'like', '%'.substr($ultimos, -4).'%')
-            ->limit(50)
-            ->get()
-            ->filter(fn (Cliente $c): bool => substr((string) preg_replace('/\D+/', '', (string) $c->telefono), -10) === $ultimos);
-
-        if ($coincidencias->count() !== 1) {
-            return [null, null];
-        }
-
-        $cliente = $coincidencias->first();
         $vehiculo = null;
 
         if (filled($placas)) {
@@ -107,6 +108,56 @@ final class AgendarCita
         }
 
         return [$cliente, $vehiculo];
+    }
+
+    /**
+     * Vehículos del cliente con ese teléfono, para que elija uno al reservar. Solo datos parciales
+     * (placas enmascaradas); nunca nombre del cliente.
+     *
+     * @return list<array{id: int, etiqueta: string}>
+     */
+    public function vehiculosPorTelefono(Taller $taller, string $telefono): array
+    {
+        $cliente = $this->clienteDe($taller, $telefono);
+
+        if ($cliente === null) {
+            return [];
+        }
+
+        return Vehiculo::query()
+            ->where('taller_id', $taller->getKey())
+            ->where('cliente_id', $cliente->getKey())
+            ->orderBy('marca')
+            ->limit(20)
+            ->get()
+            ->map(function (Vehiculo $v): array {
+                $placas = self::placas((string) $v->placas);
+                $mask = $placas !== '' ? ' · ···'.substr($placas, -3) : '';
+
+                return ['id' => $v->getKey(), 'etiqueta' => trim("{$v->marca} {$v->modelo} {$v->anio}").$mask];
+            })
+            ->all();
+    }
+
+    /** Cliente inequívoco con ese teléfono en este taller. */
+    private function clienteDe(Taller $taller, string $telefono): ?Cliente
+    {
+        $normal = ZernioService::normalizePhone($telefono);
+
+        if ($normal === null) {
+            return null;
+        }
+
+        $ultimos = substr($normal, -10);
+
+        $coincidencias = Cliente::query()
+            ->where('taller_id', $taller->getKey())
+            ->where('telefono', 'like', '%'.substr($ultimos, -4).'%')
+            ->limit(50)
+            ->get()
+            ->filter(fn (Cliente $c): bool => substr((string) preg_replace('/\D+/', '', (string) $c->telefono), -10) === $ultimos);
+
+        return $coincidencias->count() === 1 ? $coincidencias->first() : null;
     }
 
     public static function placas(string $placas): string

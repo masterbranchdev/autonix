@@ -79,21 +79,26 @@
                         @error('nombre') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <input type="tel" wire:model="telefono" placeholder="Teléfono / WhatsApp *" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm" autocomplete="tel">
+                        <input type="tel" wire:model.live.debounce.600ms="telefono" placeholder="Teléfono / WhatsApp *" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm" autocomplete="tel">
                         @error('telefono') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>
                     <div class="sm:col-span-2">
                         <input type="email" wire:model="correo" placeholder="Correo electrónico * (te enviamos la confirmación)" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm" autocomplete="email">
                         @error('correo') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>
-                    <input type="text" wire:model="marca" placeholder="Marca del vehículo" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm">
-                    <input type="text" wire:model="modelo" placeholder="Modelo" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm">
-                    <div>
-                        <input type="text" wire:model="anio" inputmode="numeric" placeholder="Año" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm">
-                        @error('anio') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
-                    </div>
-                    <input type="text" wire:model="placas" placeholder="Placas" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm uppercase">
                 </div>
+                @if ($vehiculos !== [])
+                    <div>
+                        <label class="mb-1 block text-sm font-semibold text-gray-700">¿Qué vehículo ingresará?</label>
+                        <select wire:model="vehiculo" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm shadow-sm">
+                            <option value="">Selecciona un vehículo…</option>
+                            @foreach ($vehiculos as $v)
+                                <option value="{{ $v['id'] }}">{{ $v['etiqueta'] }}</option>
+                            @endforeach
+                            <option value="otro">Otro vehículo (indícalo en comentarios)</option>
+                        </select>
+                    </div>
+                @endif
                 <textarea wire:model="notas" rows="2" placeholder="Comentarios (opcional)" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"></textarea>
 
                 <button type="submit" wire:loading.attr="disabled" class="w-full rounded-xl px-5 py-3 font-bold text-white shadow" style="background: var(--c)">
