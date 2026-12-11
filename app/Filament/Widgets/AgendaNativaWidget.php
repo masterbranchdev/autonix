@@ -5,10 +5,8 @@ namespace App\Filament\Widgets;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
-use Illuminate\Database\Eloquent\Builder;
-use App\Models\Recordatorio;
+use App\Models\ItinerarioCita;
 use Filament\Tables\Grouping\Group;
-use Carbon\Carbon;
 
 class AgendaNativaWidget extends BaseWidget
 {
@@ -18,55 +16,52 @@ class AgendaNativaWidget extends BaseWidget
     public function table(Table $table): Table
     {
         return $table
-            ->query(
-                Recordatorio::query()
-                    ->where('taller_id', auth()->user()->taller_id)
-                    ->where('estatus', 'Cita Agendada') // Solo mostramos citas confirmadas
-                    ->whereNotNull('fecha_hora_cita')
-                    // Filtramos de hoy en adelante para no ver el pasado
-                    ->whereDate('fecha_hora_cita', '>=', now()->toDateString())
-                    ->orderBy('fecha_hora_cita', 'asc') // Orden cronológico
-            )
+            ->query(ItinerarioCita::proximas((int) auth()->user()->taller_id))
+            ->defaultSort('inicia_at')
             ->heading('🗓️ Itinerario de Citas Confirmadas')
-            ->description('Listado de clientes programados para ingresar al taller en los próximos días.')
+            ->description('Listado de clientes programados para ingresar al taller en los próximos días, incluidas las citas del sitio web.')
 
             // LA MAGIA: Agrupamos las filas visualmente por día
             ->defaultGroup(
-                Group::make('fecha_hora_cita')
+                Group::make('inicia_at')
                     ->label('Citas para el día')
                     ->date('l, d \d\e F \d\e Y') // Formato elegante (Ej. Monday, 10 de July de 2026)
                     ->collapsible()
             )
             ->columns([
-                Tables\Columns\TextColumn::make('fecha_hora_cita')
+                Tables\Columns\TextColumn::make('inicia_at')
                     ->label('Hora')
                     ->time('h:i A')
                     ->badge()
                     ->color('primary')
                     ->weight('bold'),
 
-                Tables\Columns\TextColumn::make('cliente.nombre')
+                Tables\Columns\TextColumn::make('cliente')
                     ->label('Cliente')
                     ->searchable()
                     ->weight('bold')
-                    // Lo que dijo el cliente se anida aquí abajo
-                    ->description(fn (Recordatorio $record) => $record->observaciones_seguimiento)
-                    // El ícono nativo de Filament se aplica a la columna
-                    ->icon(fn (Recordatorio $record) => $record->observaciones_seguimiento ? 'heroicon-m-chat-bubble-oval-left-ellipsis' : null)
+                    ->description(fn (ItinerarioCita $record) => $record->nota)
+                    ->icon(fn (ItinerarioCita $record) => $record->nota ? 'heroicon-m-chat-bubble-oval-left-ellipsis' : null)
                     ->wrap(),
 
-                Tables\Columns\TextColumn::make('vehiculo.placas')
+                Tables\Columns\TextColumn::make('placas')
                     ->label('Vehículo')
-                    ->description(fn (Recordatorio $record) => "{$record->vehiculo->marca} {$record->vehiculo->modelo}")
+                    ->description(fn (ItinerarioCita $record) => $record->vehiculo)
                     ->searchable(),
 
-                Tables\Columns\TextColumn::make('motivo')
+                Tables\Columns\TextColumn::make('servicio')
                     ->label('Servicio Programado')
                     ->wrap()
-                    // Las notas internas del taller se anidan aquí abajo
-                    ->description(fn (Recordatorio $record) => $record->notas_internas)
-                    // El ícono nativo de Filament se aplica a la columna
-                    ->icon(fn (Recordatorio $record) => $record->notas_internas ? 'heroicon-m-clipboard-document-list' : null),
+                    ->description(fn (ItinerarioCita $record) => $record->nota_interna)
+                    ->icon(fn (ItinerarioCita $record) => $record->nota_interna ? 'heroicon-m-clipboard-document-list' : null),
+
+                Tables\Columns\TextColumn::make('origen')
+                    ->label('Origen')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state, ItinerarioCita $record) => $state === ItinerarioCita::ORIGEN_SITIO
+                        ? 'Sitio web · '.$record->estatus
+                        : 'Seguimiento')
+                    ->color(fn (string $state) => $state === ItinerarioCita::ORIGEN_SITIO ? 'info' : 'gray'),
             ])
             ->actions([
                 // Botón de WhatsApp especializado en confirmación de asistencia
@@ -74,16 +69,16 @@ class AgendaNativaWidget extends BaseWidget
                     ->label('Recordar Cita')
                     ->icon('heroicon-o-device-phone-mobile')
                     ->color('success')
-                    ->url(function (Recordatorio $record) {
-                        $cliente = $record->cliente;
-                        $taller = $record->taller;
+                    ->visible(fn (ItinerarioCita $record) => preg_replace('/\D/', '', (string) $record->telefono) !== '')
+                    ->url(function (ItinerarioCita $record) {
+                        $taller = auth()->user()->taller;
 
-                        $telefono = preg_replace('/[^0-9]/', '', $cliente->telefono);
+                        $telefono = preg_replace('/[^0-9]/', '', (string) $record->telefono);
                         if (strlen($telefono) == 10) { $telefono = '52' . $telefono; }
 
-                        $nombre = trim($cliente->nombre);
-                        $hora = $record->fecha_hora_cita->format('h:i A');
-                        $fecha = $record->fecha_hora_cita->isToday() ? 'el día de hoy' : 'el ' . $record->fecha_hora_cita->format('d/m/Y');
+                        $nombre = trim((string) $record->cliente);
+                        $hora = $record->inicia_at->format('h:i A');
+                        $fecha = $record->inicia_at->isToday() ? 'el día de hoy' : 'el ' . $record->inicia_at->format('d/m/Y');
 
                         $nombreTaller = $taller->nombre_comercial ?? 'tu taller de confianza';
                         $domicilio = $taller->domicilio ?? 'nuestras instalaciones';
@@ -100,7 +95,9 @@ class AgendaNativaWidget extends BaseWidget
                     ->label('Ver')
                     ->icon('heroicon-o-eye')
                     ->color('gray')
-                    ->url(fn (Recordatorio $record) => \App\Filament\Resources\RecordatorioResource::getUrl('edit', ['record' => $record])),
+                    ->url(fn (ItinerarioCita $record) => $record->origen === ItinerarioCita::ORIGEN_SITIO
+                        ? \App\Filament\Resources\CitaResource::getUrl('index')
+                        : \App\Filament\Resources\RecordatorioResource::getUrl('edit', ['record' => $record->origen_id])),
             ]);
     }
 }

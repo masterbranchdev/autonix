@@ -29,15 +29,14 @@ class Cita extends Model
     }
 
     /**
-     * Guarda el correo de la cita en el cliente registrado, solo si el visitante verificó el correo por enlace Y la cita
-     * quedó Completada (el cliente sí fue al taller: ahí se comprueba que es quien dijo ser) Y el cliente no tenía correo.
-     * Nunca sobrescribe un correo existente.
+     * Guarda el correo de la cita en el cliente registrado, solo si el visitante verificó el correo por enlace, la cita
+     * sigue vigente (no cancelada) Y el cliente no tenía correo. Nunca sobrescribe un correo existente.
      */
     public function aplicarCorreoAlCliente(): bool
     {
         $cliente = $this->cliente;
 
-        if ($this->correo_verificado_at === null || $this->estatus !== 'Completada' || blank($this->correo) || $cliente === null || filled($cliente->correo)) {
+        if ($this->correo_verificado_at === null || in_array($this->estatus, ['Cancelada', 'No asistió'], true) || blank($this->correo) || $cliente === null || filled($cliente->correo)) {
             return false;
         }
 

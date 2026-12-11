@@ -559,11 +559,7 @@ class SitioPublicoTest extends TestCase
         $this->get($url)->assertOk()->assertSee('Correo confirmado');
 
         $this->assertNotNull($cita->fresh()->correo_verificado_at);
-        $this->assertNull($cliente->fresh()->correo); // verificado pero aún no fue al taller
-
-        $cita->update(['estatus' => 'Completada']);
-        $this->assertTrue($cita->fresh()->aplicarCorreoAlCliente());
-        $this->assertSame('ana@example.com', $cliente->fresh()->correo);
+        $this->assertSame('ana@example.com', $cliente->fresh()->correo); // verificado: se guarda solo
     }
 
     public function test_email_is_never_copied_unverified_or_over_an_existing_one(): void

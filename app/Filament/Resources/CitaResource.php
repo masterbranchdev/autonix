@@ -48,21 +48,31 @@ class CitaResource extends Resource
     {
         return $table
             ->defaultSort('inicia_at', 'asc')
+            ->groups([
+                Tables\Grouping\Group::make('inicia_at')->label('Día')->date()
+                    ->getTitleFromRecordUsing(fn (Cita $c): string => ucfirst($c->inicia_at->locale('es')->isoFormat('dddd D [de] MMMM'))),
+            ])
+            ->defaultGroup('inicia_at')
+            ->groupsOnly(false)
             ->columns([
-                Tables\Columns\TextColumn::make('inicia_at')->label('Fecha y hora')->dateTime('D d M Y, h:i A')->sortable()->weight('bold'),
-                Tables\Columns\TextColumn::make('nombre')->label('Cliente')->searchable()
-                    ->description(fn (Cita $c): string => $c->telefono),
-                Tables\Columns\TextColumn::make('correo')->label('Correo')->toggleable()->copyable(),
-                Tables\Columns\IconColumn::make('cliente_id')->label('Registrado')->boolean()
-                    ->tooltip('Coincide con un cliente ya registrado (por teléfono). Verifica antes de confirmar.')
-                    ->state(fn (Cita $c): bool => $c->cliente_id !== null),
-                Tables\Columns\TextColumn::make('servicio')->label('Servicio')
-                    ->state(fn (Cita $c): string => $c->es_diagnostico ? 'Diagnóstico' : (string) ($c->articulo?->nombre ?? '—')),
-                Tables\Columns\TextColumn::make('vehiculo')->label('Vehículo')
-                    ->state(fn (Cita $c): string => trim("{$c->vehiculo_marca} {$c->vehiculo_modelo} {$c->vehiculo_anio} ".($c->vehiculo_placas ? "({$c->vehiculo_placas})" : '')) ?: '—'),
-                Tables\Columns\TextColumn::make('estatus')->badge()->color(fn (string $state): string => match ($state) {
-                    'Confirmada' => 'success', 'Pendiente' => 'warning', 'Completada' => 'info', default => 'gray',
-                }),
+                Tables\Columns\Layout\Split::make([
+                    Tables\Columns\TextColumn::make('inicia_at')->label('Hora')->dateTime('h:i A')->sortable()->weight('bold')->size('lg')
+                        ->grow(false),
+                    Tables\Columns\Layout\Stack::make([
+                        Tables\Columns\TextColumn::make('nombre')->searchable()->weight('bold')
+                            ->icon(fn (Cita $c): ?string => $c->cliente_id ? 'heroicon-m-check-badge' : null)->iconColor('success'),
+                        Tables\Columns\TextColumn::make('telefono')->searchable()->color('gray')->size('sm'),
+                    ]),
+                    Tables\Columns\Layout\Stack::make([
+                        Tables\Columns\TextColumn::make('servicio')
+                            ->state(fn (Cita $c): string => $c->es_diagnostico ? 'Diagnóstico' : (string) ($c->articulo?->nombre ?? '—')),
+                        Tables\Columns\TextColumn::make('vehiculo')->color('gray')->size('sm')
+                            ->state(fn (Cita $c): string => trim("{$c->vehiculo_marca} {$c->vehiculo_modelo} {$c->vehiculo_anio} ".($c->vehiculo_placas ? "({$c->vehiculo_placas})" : '')) ?: 'Sin vehículo'),
+                    ]),
+                    Tables\Columns\TextColumn::make('estatus')->badge()->grow(false)->color(fn (string $state): string => match ($state) {
+                        'Confirmada' => 'success', 'Pendiente' => 'warning', 'Completada' => 'info', default => 'gray',
+                    }),
+                ])->from('md'),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('estatus')->options(array_combine(Cita::ESTATUS, Cita::ESTATUS)),
@@ -70,10 +80,11 @@ class CitaResource extends Resource
                     ->query(fn (Builder $q): Builder => $q->where('inicia_at', '>=', now()->startOfDay())),
             ])
             ->actions([
-                Tables\Actions\Action::make('confirmar')->label('Confirmar')->icon('heroicon-o-check')->color('success')
+                Tables\Actions\Action::make('confirmar')->label('Confirmar')->icon('heroicon-o-check')->color('success')->button()->size('sm')
                     ->visible(fn (Cita $c): bool => $c->estatus === 'Pendiente')
                     ->action(function (Cita $c): void {
                         $c->update(['estatus' => 'Confirmada']);
+                        $c->aplicarCorreoAlCliente();
 
                         try {
                             app(NotificarClienteCita::class)->enviar($c->load('taller', 'articulo'));
@@ -81,26 +92,12 @@ class CitaResource extends Resource
                             report($e);
                         }
                     }),
-                Tables\Actions\Action::make('guardar_correo')->label('Guardar correo en el cliente')->icon('heroicon-o-envelope')->color('info')
-                    ->requiresConfirmation()
-                    ->modalDescription('El correo lo escribió el visitante y no está verificado. Guárdalo solo si confirmaste con el cliente que es suyo; a él se enviarán órdenes e inspecciones.')
-                    ->visible(fn (Cita $c): bool => filled($c->correo) && $c->cliente !== null && blank($c->cliente->correo))
-                    ->action(fn (Cita $c) => $c->cliente->update(['correo' => $c->correo])),
-                Tables\Actions\Action::make('cancelar')->label('Cancelar')->icon('heroicon-o-x-mark')->color('danger')->requiresConfirmation()
-                    ->visible(fn (Cita $c): bool => in_array($c->estatus, Cita::ESTATUS_ACTIVOS, true))
-                    ->action(fn (Cita $c) => $c->update(['estatus' => 'Cancelada'])),
-                Tables\Actions\Action::make('completar')->label('Completada')->icon('heroicon-o-check-badge')
-                    ->visible(fn (Cita $c): bool => $c->estatus === 'Confirmada')
-                    ->action(function (Cita $c): void {
-                        $c->update(['estatus' => 'Completada']);
-                        $c->aplicarCorreoAlCliente();
-                    }),
-                Tables\Actions\Action::make('no_asistio')->label('No asistió')->icon('heroicon-o-user-minus')->color('gray')
-                    ->visible(fn (Cita $c): bool => $c->estatus === 'Confirmada')
-                    ->action(fn (Cita $c) => $c->update(['estatus' => 'No asistió'])),
-                Tables\Actions\Action::make('whatsapp')->label('WhatsApp')->icon('heroicon-o-chat-bubble-left-right')->color('success')
+                Tables\Actions\Action::make('whatsapp')->label('WhatsApp')->icon('heroicon-o-chat-bubble-left-right')->color('success')->outlined()->button()->size('sm')
                     ->url(fn (Cita $c): ?string => ($tel = ZernioService::normalizePhone($c->telefono)) ? 'https://wa.me/'.$tel : null)
                     ->openUrlInNewTab(),
+                Tables\Actions\Action::make('cancelar')->label('Cancelar')->icon('heroicon-o-x-mark')->color('danger')->outlined()->button()->size('sm')->requiresConfirmation()
+                    ->visible(fn (Cita $c): bool => in_array($c->estatus, Cita::ESTATUS_ACTIVOS, true))
+                    ->action(fn (Cita $c) => $c->update(['estatus' => 'Cancelada'])),
             ]);
     }
 
