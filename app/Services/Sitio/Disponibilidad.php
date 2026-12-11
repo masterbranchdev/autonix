@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
  * `agenda_intervalo_min`), no el tiempo que dure la reparación. Un servicio con duración conocida ocupa
  * ceil(duración / intervalo) bloques; sin duración (o diagnóstico) ocupa uno. Cada bloque admite hasta `agenda_capacidad` citas.
  * Cupos por día: un servicio automático con `cupo_diario` admite como máximo ese número de citas; los servicios NO automáticos
- * comparten un solo tope (`agenda_cupo_pendientes`) entre todos. Al llenarse, ese día deja de ofrecerse para el servicio.
+ * comparten un solo tope (`agenda_cupo_pendientes`) entre todos. Encima de ambos, `agenda_cupo_total` limita todas las citas del día. Al llenarse, ese día deja de ofrecerse para el servicio.
  */
 final class Disponibilidad
 {
@@ -87,14 +87,19 @@ final class Disponibilidad
         return in_array($inicio->format('H:i'), $this->horas($inicio, $bloques, $articulo), true);
     }
 
-    /** El cupo diario que aplica a este servicio (propio si es automático, compartido si no) ya se llenó ese día. */
+    /** Se llenó el tope total del taller, el cupo propio del servicio (automático) o el compartido (por confirmar) ese día. */
     public function cupoLleno(CarbonImmutable $dia, ?Articulo $articulo, Collection $citas): bool
     {
+        $delDia = $citas->filter(fn (Cita $c): bool => $c->inicia_at->isSameDay($dia));
+        $total = (int) $this->taller->agenda_cupo_total;
+
+        if ($total > 0 && $delDia->count() >= $total) {
+            return true;
+        }
+
         if ($articulo === null) {
             return false;
         }
-
-        $delDia = $citas->filter(fn (Cita $c): bool => $c->inicia_at->isSameDay($dia));
 
         if ($articulo->confirmacion_automatica) {
             $cupo = (int) $articulo->cupo_diario;

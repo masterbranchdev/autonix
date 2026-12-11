@@ -61,7 +61,7 @@ class SitioWeb extends Page
         $this->form->fill($taller->only([
             'slug', 'sitio_publicado', 'sitio_descripcion', 'sitio_color', 'sitio_portada', 'sitio_galeria',
             'sitio_instagram', 'sitio_tiktok', 'sitio_facebook', 'sitio_maps_url',
-            'agenda_modo', 'agenda_notificar_correo', 'agenda_horario', 'agenda_intervalo_min', 'agenda_capacidad', 'agenda_cupo_pendientes', 'agenda_dias_max', 'agenda_anticipacion_horas',
+            'agenda_modo', 'agenda_notificar_correo', 'agenda_horario', 'agenda_intervalo_min', 'agenda_capacidad', 'agenda_cupo_pendientes', 'agenda_cupo_total', 'agenda_dias_max', 'agenda_anticipacion_horas',
         ]));
     }
 
@@ -121,6 +121,8 @@ class SitioWeb extends Page
                             ->required()->native(false),
                         TextInput::make('agenda_intervalo_min')->label('Intervalo entre horarios (min)')->numeric()->minValue(10)->maxValue(240)->required(),
                         TextInput::make('agenda_capacidad')->label('Vehículos que puedes recibir por horario')->numeric()->minValue(1)->maxValue(50)->required(),
+                        TextInput::make('agenda_cupo_total')->label('Vehículos que puedes recibir por día (total)')->numeric()->minValue(1)->maxValue(500)
+                            ->helperText('Tope diario de citas sumando servicios automáticos y por confirmar. Al llegar al límite, ese día ya no se ofrece. Vacío = sin límite.'),
                         TextInput::make('agenda_cupo_pendientes')->label('Cupo diario de servicios por confirmar (inspecciones, revisiones)')->numeric()->minValue(1)->maxValue(500)
                             ->helperText('Total por día entre TODOS los servicios con confirmación manual. Al llegar al límite, ya no se ofrecen ese día. Vacío = sin límite.'),
                         TextInput::make('agenda_dias_max')->label('Días hacia adelante que se puede agendar')->numeric()->minValue(1)->maxValue(180)->required(),
@@ -180,6 +182,7 @@ class SitioWeb extends Page
             'agenda_horario' => array_values((array) ($data['agenda_horario'] ?? [])),
             'agenda_intervalo_min' => (int) $data['agenda_intervalo_min'],
             'agenda_capacidad' => (int) $data['agenda_capacidad'],
+            'agenda_cupo_total' => filled($data['agenda_cupo_total'] ?? null) ? (int) $data['agenda_cupo_total'] : null,
             'agenda_cupo_pendientes' => filled($data['agenda_cupo_pendientes'] ?? null) ? (int) $data['agenda_cupo_pendientes'] : null,
             'agenda_dias_max' => (int) $data['agenda_dias_max'],
             'agenda_anticipacion_horas' => (int) $data['agenda_anticipacion_horas'],

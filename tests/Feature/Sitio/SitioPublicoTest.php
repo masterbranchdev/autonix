@@ -491,6 +491,24 @@ class SitioPublicoTest extends TestCase
         app(AgendarCita::class)->crear($taller, $frenos, $lunes->setTime(12, 0), $this->datos());
     }
 
+    public function test_total_daily_limit_counts_automatic_and_pending_together(): void
+    {
+        $taller = $this->taller(['agenda_capacidad' => 10, 'agenda_cupo_total' => 2]);
+        $auto = $this->servicio($taller, ['nombre' => 'Menor', 'confirmacion_automatica' => true]);
+        $manual = $this->servicio($taller, ['nombre' => 'Inspección', 'confirmacion_automatica' => false]);
+        $agenda = new Disponibilidad($taller);
+        $lunes = $this->proximoLunes();
+
+        app(AgendarCita::class)->crear($taller, $auto, $lunes->setTime(9, 0), $this->datos());
+        $this->assertNotEmpty($agenda->horas($lunes, 1, $manual));
+        app(AgendarCita::class)->crear($taller, $manual, $lunes->setTime(10, 0), $this->datos());
+
+        // 2 de 2 autos: el día se cierra para todos los servicios.
+        $this->assertSame([], $agenda->horas($lunes, 1, $auto));
+        $this->assertSame([], $agenda->horas($lunes, 1, $manual));
+        $this->assertFalse($agenda->diasDelMes($lunes->startOfMonth(), 1, $auto)[$lunes->toDateString()]);
+    }
+
     // --- Confirmación, avisos y cobro ----------------------------------------------------------------------------
 
     public function test_confirmation_mode_manual_vs_automatic(): void

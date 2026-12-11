@@ -78,6 +78,7 @@ class Taller extends Model
         'agenda_intervalo_min',
         'agenda_capacidad',
         'agenda_cupo_pendientes',
+        'agenda_cupo_total',
         'agenda_dias_max',
         'agenda_anticipacion_horas',
         'agenda_confirmacion',
