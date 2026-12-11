@@ -49,7 +49,11 @@ class CitaResource extends Resource
         return $table
             ->defaultSort('inicia_at', 'asc')
             ->groups([
-                Tables\Grouping\Group::make('inicia_at')->label('Día')->date()
+                Tables\Grouping\Group::make('inicia_at')->label('Día')
+                    ->getKeyFromRecordUsing(fn (Cita $c): string => $c->inicia_at->toDateString())
+                    ->groupQueryUsing(fn ($query) => $query->groupByRaw('date(citas.inicia_at)'))
+                    ->orderQueryUsing(fn ($query, string $direction) => $query->orderByRaw("date(citas.inicia_at) {$direction}"))
+                    ->scopeQueryByKeyUsing(fn ($query, string $key) => $query->whereDate('citas.inicia_at', $key))
                     ->getTitleFromRecordUsing(fn (Cita $c): string => ucfirst($c->inicia_at->locale('es')->isoFormat('dddd D [de] MMMM'))),
             ])
             ->defaultGroup('inicia_at')
