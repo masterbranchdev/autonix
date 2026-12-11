@@ -31,6 +31,12 @@ class SitioPublicoTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
     /** Lunes a sábado 9:00-14:00; el siguiente lunes siempre cae dentro de 30 días. */
     private function taller(array $over = []): Taller
     {

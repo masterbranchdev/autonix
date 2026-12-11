@@ -12,6 +12,7 @@ use App\Services\Sitio\Disponibilidad;
 use App\Services\Sitio\MapEmbed;
 use App\Services\Sitio\SitioHorario;
 use App\Services\Sitio\SitioPerfil;
+use App\Services\Sitio\SitioTema;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 
@@ -40,6 +41,8 @@ class SitioController extends Controller
             ->limit(60)
             ->get()
             ->map(fn (Articulo $a): array => [
+                'id' => (int) $a->getKey(),
+                'agendable' => (bool) $a->agendable,
                 'nombre' => (string) $a->nombre,
                 'descripcion' => filled($a->descripcion) ? (string) $a->descripcion : null,
                 'precio' => $a->precio > 0 ? '$'.number_format((float) $a->precio, (float) $a->precio == floor((float) $a->precio) ? 0 : 2) : null,
@@ -52,12 +55,21 @@ class SitioController extends Controller
         $usaWhatsapp = $whatsapp !== null && in_array($taller->agenda_modo, ['whatsapp', 'ambos'], true)
             || ($whatsapp !== null && ! $usaCalendario);
 
+        $color = SitioPerfil::color($taller);
+        $portada = SitioPerfil::url($taller->sitio_portada);
+        $galeria = array_values(array_filter(array_map(SitioPerfil::url(...), array_slice((array) $taller->sitio_galeria, 0, SitioPerfil::MAX_GALERIA))));
+        $logo = SitioPerfil::url($taller->logo_path);
+
         return view('sitio.show', [
             'taller' => $taller,
-            'color' => SitioPerfil::color($taller),
-            'logo' => SitioPerfil::url($taller->logo_path),
-            'portada' => SitioPerfil::url($taller->sitio_portada),
-            'galeria' => array_map(SitioPerfil::url(...), array_slice((array) $taller->sitio_galeria, 0, SitioPerfil::MAX_GALERIA)),
+            'color' => $color,
+            'tema' => SitioTema::tokens($color),
+            'logo' => $logo,
+            'portada' => $portada,
+            // Imagen protagonista: portada → primera foto de galería → primer servicio con foto. Sin fotos, el hero usa un fondo gráfico.
+            'heroImagen' => $portada ?? $galeria[0] ?? $servicios->firstWhere('imagen', '!=', null)['imagen'] ?? null,
+            'galeria' => $galeria,
+            'semanal' => $semanal,
             'redes' => SitioPerfil::redes($taller),
             'servicios' => $servicios,
             'horarios' => SitioHorario::etiquetas($semanal),
