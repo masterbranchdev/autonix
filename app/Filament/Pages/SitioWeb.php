@@ -67,17 +67,17 @@ class SitioWeb extends Page
 
     public function form(Form $form): Form
     {
-        $imagen = fn (string $campo, int $lado) => FileUpload::make($campo)
-            ->disk(SitioPerfil::DISK)
+        $imagen = fn (string $campo, string $prefijo) => FileUpload::make($campo)
+            ->disk('s3')
             ->directory('talleres/'.auth()->user()->taller_id.'/sitio')
             ->visibility('public')
             ->image()
-            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-            ->maxSize(3072)
-            ->imageResizeMode('contain')
-            ->imageResizeTargetWidth((string) $lado)
-            ->imageResizeTargetHeight((string) $lado)
-            ->imageResizeUpscale(false);
+            ->imageEditor()
+            ->maxSize(2048)
+            ->moveFiles()
+            ->getUploadedFileNameForStorageUsing(
+                fn (\Illuminate\Http\UploadedFile $file): string => $prefijo.'_'.auth()->user()->taller_id.'_'.uniqid().'.'.$file->getClientOriginalExtension()
+            );
 
         return $form
             ->schema([
@@ -100,8 +100,8 @@ class SitioWeb extends Page
                             ->content(new HtmlString('Se usa el logotipo de <strong>Perfil del Taller</strong>.')),
                         TextInput::make('sitio_color')->label('Color del tema')->type('color')->default(SitioPerfil::DEFAULT_COLOR),
                         Textarea::make('sitio_descripcion')->label('Descripción')->rows(3)->maxLength(600)->columnSpanFull(),
-                        $imagen('sitio_portada', 1600)->label('Portada')->columnSpanFull(),
-                        $imagen('sitio_galeria', 1600)->label('Galería')->multiple()->reorderable()->maxFiles(SitioPerfil::MAX_GALERIA)->columnSpanFull(),
+                        $imagen('sitio_portada', 'portada')->label('Portada')->columnSpanFull(),
+                        $imagen('sitio_galeria', 'galeria')->label('Galería')->multiple()->reorderable()->maxFiles(SitioPerfil::MAX_GALERIA)->columnSpanFull(),
                     ])->columns(2),
 
                 Section::make('Redes y ubicación')
