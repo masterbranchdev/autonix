@@ -61,7 +61,7 @@ class SitioWeb extends Page
         $this->form->fill($taller->only([
             'slug', 'sitio_publicado', 'sitio_descripcion', 'sitio_color', 'sitio_portada', 'sitio_galeria',
             'sitio_instagram', 'sitio_tiktok', 'sitio_facebook', 'sitio_maps_url',
-            'agenda_modo', 'agenda_confirmacion', 'agenda_notificar_correo', 'agenda_horario', 'agenda_intervalo_min', 'agenda_capacidad', 'agenda_cupo_pendientes', 'agenda_dias_max', 'agenda_anticipacion_horas',
+            'agenda_modo', 'agenda_notificar_correo', 'agenda_horario', 'agenda_intervalo_min', 'agenda_capacidad', 'agenda_cupo_pendientes', 'agenda_dias_max', 'agenda_anticipacion_horas',
         ]));
     }
 
@@ -114,9 +114,6 @@ class SitioWeb extends Page
                 Section::make('Agenda en línea')
                     ->description('La cita es el ingreso del vehículo. Define cuándo recibes y cuántos vehículos por horario.')
                     ->schema([
-                        Select::make('agenda_confirmacion')->label('Confirmación de citas')
-                            ->options(['manual' => 'Manual: quedan Pendientes hasta que las confirmes', 'automatica' => 'Automática: se confirman al agendar'])
-                            ->required()->native(false),
                         TextInput::make('agenda_notificar_correo')->label('Correo para avisos de citas (opcional)')->email()->maxLength(120)
                             ->helperText('Además de la campanita del panel, te llega un correo por cada cita nueva, y si queda pendiente de confirmar te lo indica en el asunto.'),
                         Select::make('agenda_modo')->label('Botón de cita')
@@ -179,7 +176,6 @@ class SitioWeb extends Page
             'sitio_facebook' => $data['sitio_facebook'] ?? null,
             'sitio_maps_url' => $data['sitio_maps_url'] ?? null,
             'agenda_modo' => $data['agenda_modo'],
-            'agenda_confirmacion' => $data['agenda_confirmacion'],
             'agenda_notificar_correo' => $data['agenda_notificar_correo'] ?? null,
             'agenda_horario' => array_values((array) ($data['agenda_horario'] ?? [])),
             'agenda_intervalo_min' => (int) $data['agenda_intervalo_min'],

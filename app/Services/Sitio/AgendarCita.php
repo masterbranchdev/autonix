@@ -71,8 +71,8 @@ final class AgendarCita
                 'es_diagnostico' => $articulo === null,
                 'inicia_at' => $inicio,
                 'termina_at' => $inicio->addMinutes($agenda->intervalo() * $bloques),
-                // Cada servicio define si se confirma solo; el diagnóstico (sin servicio) sigue la preferencia general del taller.
-                'estatus' => ($articulo !== null ? $articulo->confirmacion_automatica : $taller->agenda_confirmacion === 'automatica') ? 'Confirmada' : 'Pendiente',
+                // Cada servicio define si se confirma solo; sin servicio, la cita queda pendiente.
+                'estatus' => $articulo?->confirmacion_automatica ? 'Confirmada' : 'Pendiente',
                 'origen' => 'sitio',
             ]);
         });

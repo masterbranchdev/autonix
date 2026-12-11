@@ -496,11 +496,12 @@ class SitioPublicoTest extends TestCase
     public function test_confirmation_mode_manual_vs_automatic(): void
     {
         $lunes = $this->proximoLunes();
-        $manual = $this->taller();
-        $auto = $this->taller(['nombre_comercial' => 'Auto', 'agenda_confirmacion' => 'automatica']);
+        $taller = $this->taller(['agenda_capacidad' => 5]);
+        $manual = $this->servicio($taller, ['confirmacion_automatica' => false]);
+        $auto = $this->servicio($taller, ['nombre' => 'Menor', 'confirmacion_automatica' => true]);
 
-        $this->assertSame('Pendiente', app(AgendarCita::class)->crear($manual, null, $lunes->setTime(9, 0), $this->datos())->estatus);
-        $this->assertSame('Confirmada', app(AgendarCita::class)->crear($auto, null, $lunes->setTime(9, 0), $this->datos())->estatus);
+        $this->assertSame('Pendiente', app(AgendarCita::class)->crear($taller, $manual, $lunes->setTime(9, 0), $this->datos())->estatus);
+        $this->assertSame('Confirmada', app(AgendarCita::class)->crear($taller, $auto, $lunes->setTime(9, 0), $this->datos())->estatus);
     }
 
     public function test_new_appointment_notifies_authorized_users_and_email_only(): void
@@ -548,10 +549,11 @@ class SitioPublicoTest extends TestCase
     public function test_customer_gets_email_and_it_is_not_copied_to_the_client_record(): void
     {
         Mail::fake();
-        $taller = $this->taller(['agenda_confirmacion' => 'automatica']);
+        $taller = $this->taller();
+        $servicio = $this->servicio($taller, ['confirmacion_automatica' => true]);
         $cliente = Cliente::create(['taller_id' => $taller->id, 'nombre' => 'Ana', 'telefono' => '8112345678']);
 
-        $cita = app(AgendarCita::class)->crear($taller, null, $this->proximoLunes()->setTime(9, 0), $this->datos(['correo' => 'Ana@Example.com']));
+        $cita = app(AgendarCita::class)->crear($taller, $servicio, $this->proximoLunes()->setTime(9, 0), $this->datos(['correo' => 'Ana@Example.com']));
 
         Mail::assertSent(CitaRecibidaMail::class, fn ($m) => $m->hasTo('ana@example.com') && $m->cita->is($cita) && $m->envelope()->subject === 'Tu cita en Taller López fue confirmada');
         $this->assertSame($cliente->id, $cita->cliente_id);
