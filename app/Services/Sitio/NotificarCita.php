@@ -35,9 +35,12 @@ final class NotificarCita
         }
 
         if (filled($taller->agenda_notificar_correo)) {
+            $pendiente = $cita->estatus !== 'Confirmada';
+            $asunto = ($pendiente ? 'Cita pendiente de confirmar' : 'Nueva cita')." - {$cita->nombre} - {$cuando}";
+
             Mail::raw(
-                "Nueva cita en {$taller->nombre_comercial}\n\n{$cuerpo}\nTeléfono: {$cita->telefono}\n\nRevísala en tu panel de Autonix > Citas.",
-                fn ($m) => $m->to($taller->agenda_notificar_correo)->subject("Nueva cita: {$cita->nombre} - {$cuando}"),
+                ($pendiente ? "Tienes una cita PENDIENTE DE CONFIRMAR.\n\n" : '')."Nueva cita en {$taller->nombre_comercial}\n\n{$cuerpo}\nTeléfono: {$cita->telefono}\n\nRevísala en tu panel de Autonix > Citas.",
+                fn ($m) => $m->to($taller->agenda_notificar_correo)->subject($asunto),
             );
         }
     }

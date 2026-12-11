@@ -10,14 +10,18 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Support\Facades\URL;
 
-/** Correo al cliente con el estado de su cita (recibida / confirmada). */
+/** Correo al cliente con el estado de su cita (recibida / confirmada / cancelada). */
 class CitaRecibidaMail extends Mailable
 {
-    public function __construct(public Cita $cita) {}
+    public function __construct(public Cita $cita, public bool $eraPendiente = false) {}
 
     public function envelope(): Envelope
     {
-        $estado = $this->cita->estatus === 'Confirmada' ? 'confirmada' : 'recibida';
+        $estado = match ($this->cita->estatus) {
+            'Confirmada' => 'confirmada',
+            'Cancelada' => $this->eraPendiente ? 'no confirmada (cancelada)' : 'cancelada',
+            default => 'recibida',
+        };
 
         return new Envelope(subject: "Tu cita en {$this->cita->taller->nombre_comercial} fue {$estado}");
     }
@@ -29,6 +33,8 @@ class CitaRecibidaMail extends Mailable
             'urlCorreo' => URL::temporarySignedRoute('sitio.correo', now()->addDays(14), ['cita' => $this->cita->getKey()]),
             'taller' => $this->cita->taller,
             'confirmada' => $this->cita->estatus === 'Confirmada',
+            'cancelada' => $this->cita->estatus === 'Cancelada',
+            'eraPendiente' => $this->eraPendiente,
             'cuando' => $this->cita->inicia_at->locale('es')->isoFormat('dddd D [de] MMMM [a las] h:mm A'),
             'servicio' => $this->cita->es_diagnostico ? 'Diagnóstico' : (string) ($this->cita->articulo?->nombre ?? 'Servicio'),
         ]);

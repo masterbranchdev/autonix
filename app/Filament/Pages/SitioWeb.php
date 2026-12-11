@@ -117,7 +117,7 @@ class SitioWeb extends Page
                             ->options(['manual' => 'Manual: quedan Pendientes hasta que las confirmes', 'automatica' => 'Automática: se confirman al agendar'])
                             ->required()->native(false),
                         TextInput::make('agenda_notificar_correo')->label('Correo para avisos de citas (opcional)')->email()->maxLength(120)
-                            ->helperText('Además de la campanita del panel, te llega un correo por cada cita nueva.'),
+                            ->helperText('Además de la campanita del panel, te llega un correo por cada cita nueva, y si queda pendiente de confirmar te lo indica en el asunto.'),
                         Select::make('agenda_modo')->label('Botón de cita')
                             ->options(['calendario' => 'Solo calendario', 'whatsapp' => 'Solo WhatsApp', 'ambos' => 'Calendario y WhatsApp'])
                             ->required()->native(false),

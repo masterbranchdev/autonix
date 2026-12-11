@@ -31,4 +31,14 @@ final class NotificarClienteCita
 
         Mail::to($cita->correo)->send(new CitaRecibidaMail($cita->loadMissing('taller', 'articulo')));
     }
+
+    /** Avisa la cancelación (o que la cita pendiente no se confirmó). Sin límite diario: la dispara el taller. */
+    public function enviarCancelacion(Cita $cita, bool $eraPendiente): void
+    {
+        if (blank($cita->correo) || $cita->estatus !== 'Cancelada') {
+            return;
+        }
+
+        Mail::to($cita->correo)->send(new CitaRecibidaMail($cita->loadMissing('taller', 'articulo'), $eraPendiente));
+    }
 }

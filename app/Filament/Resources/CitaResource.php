@@ -101,7 +101,16 @@ class CitaResource extends Resource
                     ->openUrlInNewTab(),
                 Tables\Actions\Action::make('cancelar')->label('Cancelar')->icon('heroicon-o-x-mark')->color('danger')->outlined()->button()->size('sm')->requiresConfirmation()
                     ->visible(fn (Cita $c): bool => in_array($c->estatus, Cita::ESTATUS_ACTIVOS, true))
-                    ->action(fn (Cita $c) => $c->update(['estatus' => 'Cancelada'])),
+                    ->action(function (Cita $c): void {
+                        $eraPendiente = $c->estatus === 'Pendiente';
+                        $c->update(['estatus' => 'Cancelada']);
+
+                        try {
+                            app(NotificarClienteCita::class)->enviarCancelacion($c, $eraPendiente);
+                        } catch (\Throwable $e) {
+                            report($e);
+                        }
+                    }),
             ]);
     }
 
