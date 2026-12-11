@@ -87,7 +87,8 @@ class SitioWeb extends Page
                         Toggle::make('sitio_publicado')->label('Sitio publicado')->inline(false)
                             ->helperText('Si está apagado, la página pública no se muestra.'),
                         TextInput::make('slug')->label('Dirección del sitio')
-                            ->prefix(rtrim((string) url('/t'), '/').'/')
+                            ->prefix(config('sitio.esquema').'://')
+                            ->suffix('.'.config('sitio.dominio'))
                             ->disabled()->dehydrated(false),
                     ])->columns(2),
 

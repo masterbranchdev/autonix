@@ -15,13 +15,24 @@ use App\Services\Sitio\SitioPerfil;
 use App\Services\Sitio\SitioTema;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 
 /**
- * Página pública del taller en /t/{slug}. No expone nada privado: solo lo que el taller publica (perfil, servicios visibles,
+ * Página pública del taller en {slug}.{dominio} (subdominio). No expone nada privado: solo lo que el taller publica (perfil, servicios visibles,
  * horario, contacto). El calendario de citas es un componente Livewire que solo recibe horas libres, nunca datos de clientes.
  */
 class SitioController extends Controller
 {
+    /** Nomenclatura anterior /t/{slug}: redirige al subdominio del taller. */
+    public function redirigir(string $slug): RedirectResponse
+    {
+        $taller = Taller::query()->where('slug', $slug)->first();
+
+        abort_unless($taller !== null && $taller->sitioVisible(), 404);
+
+        return redirect()->away($taller->sitioUrl(), 301);
+    }
+
     public function show(string $slug): View
     {
         $taller = Taller::query()->where('slug', $slug)->first();

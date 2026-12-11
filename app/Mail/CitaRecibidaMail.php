@@ -30,7 +30,7 @@ class CitaRecibidaMail extends Mailable
     {
         return new Content(view: 'emails.cita', with: [
             'cita' => $this->cita,
-            'urlCorreo' => URL::temporarySignedRoute('sitio.correo', now()->addDays(14), ['cita' => $this->cita->getKey()]),
+            'urlCorreo' => URL::temporarySignedRoute('sitio.correo', now()->addDays(14), ['slug' => $this->cita->taller->slug, 'cita' => $this->cita->getKey()]),
             'taller' => $this->cita->taller,
             'confirmada' => $this->cita->estatus === 'Confirmada',
             'cancelada' => $this->cita->estatus === 'Cancelada',

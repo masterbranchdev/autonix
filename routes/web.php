@@ -247,13 +247,26 @@ Route::post('/webhooks/zernio', \App\Http\Controllers\ZernioWebhookController::c
 
 //require __DIR__.'/auth.php';
 
-// Enlace firmado del correo de la cita: verifica el correo del visitante
+// Sitio público de cada taller en su subdominio: {slug}.{dominio} (solo se sirve si el taller lo tiene habilitado y publicado)
+Route::domain('{slug}.'.config('sitio.dominio'))
+    ->where(['slug' => '[a-z0-9-]+'])
+    ->group(function () {
+        // Enlace firmado del correo de la cita: verifica el correo del visitante
+        Route::get('/cita/{cita}/correo', [\App\Http\Controllers\SitioController::class, 'verificarCorreo'])
+            ->middleware(['signed', 'throttle:30,1'])
+            ->name('sitio.correo');
+
+        Route::get('/', [\App\Http\Controllers\SitioController::class, 'show'])
+            ->middleware('throttle:60,1')
+            ->name('sitio.show');
+    });
+
+// Compatibilidad con la nomenclatura anterior (/t/{slug}): enlaces ya compartidos o correos ya enviados.
 Route::get('/t/cita/{cita}/correo', [\App\Http\Controllers\SitioController::class, 'verificarCorreo'])
     ->middleware(['signed', 'throttle:30,1'])
-    ->name('sitio.correo');
+    ->name('sitio.correo.legacy');
 
-// Sitio público de cada taller (solo se sirve si el taller lo tiene habilitado y publicado)
-Route::get('/t/{slug}', [\App\Http\Controllers\SitioController::class, 'show'])
+Route::get('/t/{slug}', [\App\Http\Controllers\SitioController::class, 'redirigir'])
     ->where('slug', '[a-z0-9-]+')
     ->middleware('throttle:60,1')
-    ->name('sitio.show');
+    ->name('sitio.legacy');

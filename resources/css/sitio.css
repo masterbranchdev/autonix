@@ -1,5 +1,5 @@
 /*
- * Sitio público de cada taller (/t/{slug}).
+ * Sitio público de cada taller ({slug}.app.autonix.com.mx).
  * Sistema de diseño propio (prefijo sx-): el acento sale del color corporativo del taller vía variables CSS
  * (--accent, --accent-l sobre fondos oscuros, --accent-d sobre claros) que inyecta la vista.
  */

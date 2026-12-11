@@ -80,10 +80,10 @@ class SitioPublicoTest extends TestCase
     {
         $taller = $this->taller();
 
-        $this->get("/t/{$taller->slug}")->assertOk()->assertSee('Taller López');
+        $this->get($taller->sitioUrl())->assertOk()->assertSee('Taller López');
 
         $taller->update(['sitio_publicado' => false]);
-        $this->get("/t/{$taller->slug}")->assertNotFound();
+        $this->get($taller->sitioUrl())->assertNotFound();
     }
 
     public function test_feature_off_inactive_tenant_and_expired_subscription_404(): void
@@ -91,15 +91,25 @@ class SitioPublicoTest extends TestCase
         $taller = $this->taller();
 
         $taller->update(['sitio_activo' => false]);
-        $this->get("/t/{$taller->slug}")->assertNotFound();
+        $this->get($taller->sitioUrl())->assertNotFound();
 
         $taller->update(['sitio_activo' => true, 'activo' => false]);
-        $this->get("/t/{$taller->slug}")->assertNotFound();
+        $this->get($taller->sitioUrl())->assertNotFound();
 
         $taller->update(['activo' => true, 'vencimiento_suscripcion' => now()->subDay()]);
-        $this->get("/t/{$taller->slug}")->assertNotFound();
+        $this->get($taller->sitioUrl())->assertNotFound();
 
-        $this->get('/t/no-existe')->assertNotFound();
+        $this->get(config('sitio.esquema').'://no-existe.'.config('sitio.dominio'))->assertNotFound();
+    }
+
+    public function test_legacy_path_redirects_to_subdomain(): void
+    {
+        $taller = $this->taller();
+
+        $this->get("/t/{$taller->slug}")->assertRedirect($taller->sitioUrl())->assertStatus(301);
+
+        $taller->update(['sitio_publicado' => false]);
+        $this->get("/t/{$taller->slug}")->assertNotFound();
     }
 
     public function test_slug_is_generated_unique(): void
@@ -121,7 +131,7 @@ class SitioPublicoTest extends TestCase
         $this->servicio($otro, ['nombre' => 'Servicio ajeno']);
         Cliente::create(['taller_id' => $taller->id, 'nombre' => 'Cliente Privado', 'telefono' => '8112345678', 'correo' => 'privado@example.com']);
 
-        $this->get("/t/{$taller->slug}")->assertOk()
+        $this->get($taller->sitioUrl())->assertOk()
             ->assertSee('Servicio visible')
             ->assertDontSee('Servicio oculto')
             ->assertDontSee('Refacción interna')
@@ -133,14 +143,14 @@ class SitioPublicoTest extends TestCase
     public function test_whatsapp_and_calendar_cta_follow_the_mode(): void
     {
         $taller = $this->taller(['agenda_modo' => 'whatsapp']);
-        $this->get("/t/{$taller->slug}")->assertSee('wa.me/528112345678', false)->assertDontSee('Agenda tu cita');
+        $this->get($taller->sitioUrl())->assertSee('wa.me/528112345678', false)->assertDontSee('Agenda tu cita');
 
         $taller->update(['agenda_modo' => 'calendario']);
-        $this->get("/t/{$taller->slug}")->assertDontSee('wa.me/', false)->assertSee('Agenda tu cita');
+        $this->get($taller->sitioUrl())->assertDontSee('wa.me/', false)->assertSee('Agenda tu cita');
 
         // Calendario sin horario configurado → cae a WhatsApp
         $taller->update(['agenda_horario' => []]);
-        $this->get("/t/{$taller->slug}")->assertSee('wa.me/528112345678', false)->assertDontSee('Agenda tu cita');
+        $this->get($taller->sitioUrl())->assertSee('wa.me/528112345678', false)->assertDontSee('Agenda tu cita');
     }
 
     // --- Horario y estado ----------------------------------------------------------------------------------------
@@ -555,7 +565,7 @@ class SitioPublicoTest extends TestCase
             return true;
         });
 
-        $this->get("/t/cita/{$cita->id}/correo")->assertForbidden(); // sin firma
+        $this->get($taller->sitioUrl("cita/{$cita->id}/correo"))->assertForbidden(); // sin firma
         $this->get($url)->assertOk()->assertSee('Correo confirmado');
 
         $this->assertNotNull($cita->fresh()->correo_verificado_at);

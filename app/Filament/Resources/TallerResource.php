@@ -105,7 +105,7 @@ class TallerResource extends Resource
 
                         Forms\Components\Toggle::make('sitio_activo')
                             ->label('🌐 Plus: Sitio web y citas en línea')
-                            ->helperText('Complemento de pago, independiente del Plus WhatsApp. El taller lo configura y publica desde "Sitio Web" (/t/{slug}).')
+                            ->helperText('Complemento de pago, independiente del Plus WhatsApp. El taller lo configura y publica desde "Sitio Web" ({slug}.app.autonix.com.mx).')
                             ->inline(false)
                             ->live(),
 

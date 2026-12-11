@@ -135,6 +135,12 @@ class Taller extends Model
             && (! $this->vencimiento_suscripcion || \Illuminate\Support\Carbon::parse($this->vencimiento_suscripcion)->endOfDay()->isFuture());
     }
 
+    /** URL pública del sitio: https://{slug}.{dominio}. */
+    public function sitioUrl(string $path = ''): string
+    {
+        return config('sitio.esquema').'://'.$this->slug.'.'.config('sitio.dominio').($path !== '' ? '/'.ltrim($path, '/') : '');
+    }
+
     public function citas(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Cita::class);
