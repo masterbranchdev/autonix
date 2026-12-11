@@ -123,7 +123,7 @@
 <main id="contenido">
 
     {{-- ───────────── Hero ───────────── --}}
-    <section id="inicio" class="sx-hero sx-light {{ $heroImagen ? '' : 'sx-hero--solo' }}" data-hero>
+    <section id="inicio" class="sx-hero sx-dark {{ $heroImagen ? '' : 'sx-hero--solo' }}" data-hero>
         <div class="sx-wrap sx-hero__inner">
             <div class="sx-hero__copy">
                 @if ($estado['known'])
