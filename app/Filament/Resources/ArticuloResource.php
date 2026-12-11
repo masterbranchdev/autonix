@@ -58,7 +58,7 @@ class ArticuloResource extends Resource
                             ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('visible_en_sitio')),
                         \Filament\Forms\Components\TextInput::make('duracion_minutos')->label('Duración estimada (min)')->numeric()->minValue(5)->maxValue(1440)
                             ->helperText('Déjalo vacío si no se puede saber: se mostrará "por definir tras diagnóstico" y solo ocupará un horario de recepción.'),
-                        \Filament\Forms\Components\Textarea::make('descripcion')->label('Descripción pública')->rows(2)->maxLength(300)->columnSpanFull(),
+                        \Filament\Forms\Components\Textarea::make('descripcion')->label('Descripción pública')->rows(4)->maxLength(500)->columnSpanFull(),
                         \Filament\Forms\Components\FileUpload::make('imagen')->label('Imagen')
                             ->disk('s3')->directory('talleres/'.auth()->user()->taller_id.'/sitio')->visibility('public')
                             ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(3072)

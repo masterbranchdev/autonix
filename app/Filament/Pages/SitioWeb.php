@@ -88,10 +88,7 @@ class SitioWeb extends Page
                             ->helperText('Si está apagado, la página pública no se muestra.'),
                         TextInput::make('slug')->label('Dirección del sitio')
                             ->prefix(rtrim((string) url('/t'), '/').'/')
-                            ->required()->maxLength(60)
-                            ->regex('/^[a-z0-9-]+$/')
-                            ->validationMessages(['regex' => 'Solo minúsculas, números y guiones.'])
-                            ->unique('talleres', 'slug', ignorable: fn () => $this->taller()),
+                            ->disabled()->dehydrated(false),
                     ])->columns(2),
 
                 Section::make('Perfil')
@@ -126,7 +123,7 @@ class SitioWeb extends Page
                             ->required()->native(false),
                         TextInput::make('agenda_intervalo_min')->label('Intervalo entre horarios (min)')->numeric()->minValue(10)->maxValue(240)->required(),
                         TextInput::make('agenda_capacidad')->label('Vehículos que puedes recibir por horario')->numeric()->minValue(1)->maxValue(50)->required(),
-                        TextInput::make('agenda_dias_max')->label('Días hacia adelante que se puede agendar')->numeric()->minValue(1)->maxValue(120)->required(),
+                        TextInput::make('agenda_dias_max')->label('Días hacia adelante que se puede agendar')->numeric()->minValue(1)->maxValue(180)->required(),
                         TextInput::make('agenda_anticipacion_horas')->label('Anticipación mínima (horas)')->numeric()->minValue(0)->maxValue(168)->required(),
                         Repeater::make('agenda_horario')->label('Horario de recepción')
                             ->schema([
@@ -169,7 +166,6 @@ class SitioWeb extends Page
         $portadaAntes = $taller->sitio_portada;
 
         $taller->update([
-            'slug' => $data['slug'],
             'sitio_publicado' => (bool) ($data['sitio_publicado'] ?? false),
             'sitio_descripcion' => $data['sitio_descripcion'] ?? null,
             'sitio_color' => $data['sitio_color'] ?? SitioPerfil::DEFAULT_COLOR,
