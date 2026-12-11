@@ -56,6 +56,16 @@ class ArticuloResource extends Resource
                         \Filament\Forms\Components\Toggle::make('visible_en_sitio')->label('Mostrar en el sitio web')->live(),
                         \Filament\Forms\Components\Toggle::make('agendable')->label('Se puede agendar en línea')
                             ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('visible_en_sitio')),
+                        \Filament\Forms\Components\Toggle::make('precio_desde')->label('Mostrar precio como "Desde"')
+                            ->helperText('Úsalo si el costo varía: en el sitio aparecerá "Desde $X" con el Precio Base.')
+                            ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('visible_en_sitio')),
+                        \Filament\Forms\Components\Toggle::make('confirmacion_automatica')->label('Confirmar citas automáticamente')
+                            ->helperText('Apagado: la cita queda pendiente y cuenta dentro del cupo diario compartido de servicios por confirmar (se define en Sitio web → Agenda en línea).')
+                            ->live()
+                            ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('visible_en_sitio')),
+                        \Filament\Forms\Components\TextInput::make('cupo_diario')->label('Cupo diario de este servicio (opcional)')->numeric()->minValue(1)->maxValue(500)
+                            ->helperText('Máximo de citas por día de este servicio (p. ej. servicio menor o mayor). Al llenarse, ya no se ofrece ese día. Vacío = sin límite propio.')
+                            ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('visible_en_sitio') && (bool) $get('confirmacion_automatica')),
                         \Filament\Forms\Components\TextInput::make('duracion_minutos')->label('Duración estimada (min)')->numeric()->minValue(5)->maxValue(1440)
                             ->helperText('Déjalo vacío si no se puede saber: se mostrará "por definir tras diagnóstico" y solo ocupará un horario de recepción.'),
                         \Filament\Forms\Components\Textarea::make('descripcion')->label('Descripción pública')->rows(4)->maxLength(500)->columnSpanFull(),

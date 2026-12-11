@@ -424,28 +424,36 @@ class SitioPublicoTest extends TestCase
         }
 
         // Hora fuera del horario: elegirHora la ignora y agendar exige la hora
+        $valido = $this->servicio($taller, ['nombre' => 'Válido']);
         Livewire::test(AgendarCitaComponent::class, ['tallerId' => $taller->id])
-            ->set('servicio', 'dx')->call('elegirFecha', $lunes->toDateString())->call('elegirHora', '20:00')
+            ->set('servicio', (string) $valido->id)->call('elegirFecha', $lunes->toDateString())->call('elegirHora', '20:00')
             ->assertSet('hora', '')
             ->set('nombre', 'Ana')->set('telefono', '8112345678')->set('correo', 'ana@example.com')->call('agendar')->assertHasErrors('hora');
 
         $this->assertSame(0, Cita::count());
     }
 
-    public function test_component_diagnostic_option_honeypot_and_tamper_protection(): void
+    public function test_component_honeypot_tamper_protection_and_no_diagnostic_option(): void
     {
         $taller = $this->taller();
+        $svc = $this->servicio($taller);
         $lunes = $this->proximoLunes();
 
+        // La opción "Diagnóstico" ya no existe: 'dx' es un servicio inválido.
         Livewire::test(AgendarCitaComponent::class, ['tallerId' => $taller->id])
-            ->set('servicio', 'dx')->call('elegirFecha', $lunes->toDateString())->call('elegirHora', '11:00')
+            ->set('servicio', 'dx')->set('fecha', $lunes->toDateString())->set('hora', '10:00')
+            ->set('nombre', 'Ana')->set('telefono', '8112345678')->set('correo', 'ana@example.com')->call('agendar')->assertHasErrors('servicio');
+
+        Livewire::test(AgendarCitaComponent::class, ['tallerId' => $taller->id])
+            ->set('servicio', (string) $svc->id)->call('elegirFecha', $lunes->toDateString())->call('elegirHora', '11:00')
             ->set('nombre', 'Ana')->set('telefono', '8112345678')->set('correo', 'ana@example.com')->call('agendar')->assertSet('agendada', true);
 
-        $this->assertTrue(Cita::sole()->es_diagnostico);
+        $this->assertFalse(Cita::sole()->es_diagnostico);
+        $this->assertSame('Pendiente', Cita::sole()->estatus);
 
         // Un bot llena el señuelo: parece éxito, no se guarda
         Livewire::test(AgendarCitaComponent::class, ['tallerId' => $taller->id])
-            ->set('servicio', 'dx')->set('fecha', $lunes->toDateString())->set('hora', '12:00')
+            ->set('servicio', (string) $svc->id)->set('fecha', $lunes->toDateString())->set('hora', '12:00')
             ->set('nombre', 'Bot')->set('telefono', '8112345678')->set('correo', 'bot@example.com')->set('sitioWeb', 'http://spam')
             ->call('agendar')->assertSet('agendada', true);
 
@@ -454,6 +462,33 @@ class SitioPublicoTest extends TestCase
         // El id del taller no se puede cambiar desde el cliente
         $this->expectException(CannotUpdateLockedPropertyException::class);
         Livewire::test(AgendarCitaComponent::class, ['tallerId' => $taller->id])->set('tallerId', 999);
+    }
+
+    public function test_automatic_services_have_own_quota_and_manual_ones_share_one_pool(): void
+    {
+        $taller = $this->taller(['agenda_capacidad' => 10, 'agenda_cupo_pendientes' => 2]);
+        $menor = $this->servicio($taller, ['nombre' => 'Servicio menor', 'confirmacion_automatica' => true, 'cupo_diario' => 1]);
+        $aire = $this->servicio($taller, ['nombre' => 'Inspección aire', 'confirmacion_automatica' => false]);
+        $frenos = $this->servicio($taller, ['nombre' => 'Inspección frenos', 'confirmacion_automatica' => false]);
+        $agenda = new Disponibilidad($taller);
+        $lunes = $this->proximoLunes();
+
+        // Automático: se confirma solo y su cupo propio (1) lo saca del día.
+        $this->assertSame('Confirmada', app(AgendarCita::class)->crear($taller, $menor, $lunes->setTime(9, 0), $this->datos())->estatus);
+        $this->assertSame([], $agenda->horas($lunes, 1, $menor));
+
+        // No automáticos: quedan pendientes y comparten el pool de 2, sin importar de qué inspección sean.
+        $this->assertSame('Pendiente', app(AgendarCita::class)->crear($taller, $aire, $lunes->setTime(10, 0), $this->datos())->estatus);
+        $this->assertNotEmpty($agenda->horas($lunes, 1, $frenos));
+        app(AgendarCita::class)->crear($taller, $aire, $lunes->setTime(11, 0), $this->datos());
+
+        // Pool lleno: ninguna inspección se ofrece ese día (ni siquiera frenos, que nadie había reservado).
+        $this->assertSame([], $agenda->horas($lunes, 1, $frenos));
+        $this->assertSame([], $agenda->horas($lunes, 1, $aire));
+        $this->assertFalse($agenda->diasDelMes($lunes->startOfMonth(), 1, $frenos)[$lunes->toDateString()]);
+
+        $this->expectException(\App\Services\Sitio\HorarioNoDisponible::class);
+        app(AgendarCita::class)->crear($taller, $frenos, $lunes->setTime(12, 0), $this->datos());
     }
 
     // --- Confirmación, avisos y cobro ----------------------------------------------------------------------------
@@ -529,9 +564,9 @@ class SitioPublicoTest extends TestCase
 
         $mail = new CitaRecibidaMail($cita->load('taller'));
 
-        $mail->assertSeeInHtml('Recibimos tu solicitud de cita');
+        $mail->assertSeeInHtml('pendiente de confirmar por cupo');
         $mail->assertSeeInHtml('Av. Reforma 100');
-        $this->assertSame('Tu cita en Taller López fue recibida', $mail->envelope()->subject);
+        $this->assertSame('Tu cita en Taller López fue registrada como pendiente de confirmar por cupo', $mail->envelope()->subject);
     }
 
     public function test_email_is_limited_per_address_and_failure_keeps_booking(): void
@@ -593,9 +628,11 @@ class SitioPublicoTest extends TestCase
         $taller = $this->taller();
         $lunes = $this->proximoLunes();
 
+        $svc = $this->servicio($taller);
+
         foreach (['', 'no-es-correo'] as $correo) {
             Livewire::test(AgendarCitaComponent::class, ['tallerId' => $taller->id])
-                ->set('servicio', 'dx')->call('elegirFecha', $lunes->toDateString())->call('elegirHora', '10:00')
+                ->set('servicio', (string) $svc->id)->call('elegirFecha', $lunes->toDateString())->call('elegirHora', '10:00')
                 ->set('nombre', 'Ana')->set('telefono', '8112345678')->set('correo', $correo)
                 ->call('agendar')->assertHasErrors('correo');
         }

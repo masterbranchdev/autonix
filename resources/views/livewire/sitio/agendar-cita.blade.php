@@ -1,7 +1,6 @@
 @php
-    $esDx = $servicio === 'dx';
-    $elegido = $esDx ? null : $servicios->firstWhere('id', (int) $servicio);
-    $etiquetaServicio = $esDx ? 'Diagnóstico' : ($elegido?->nombre ?? '');
+    $elegido = $servicios->firstWhere('id', (int) $servicio);
+    $etiquetaServicio = $elegido?->nombre ?? '';
     $diaElegido = \Carbon\CarbonImmutable::canBeCreatedFromFormat($fecha, '!Y-m-d') ? \Carbon\CarbonImmutable::createFromFormat('!Y-m-d', $fecha)->locale('es') : null;
     $hoyStr = \Carbon\CarbonImmutable::today()->toDateString();
 
@@ -21,13 +20,13 @@
     @if ($agendada)
         <div class="sx-done" role="status" x-init="sxStep($el)">
             <svg class="sx-done__mark" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" /><path d="M15 27l8 8 14-16" /></svg>
-            <h3>{{ $confirmada ? '¡Cita confirmada!' : '¡Solicitud enviada!' }}</h3>
+            <h3>{{ $confirmada ? '¡Cita confirmada!' : 'Cita pendiente de confirmar' }}</h3>
             <p class="sx-done__when">{{ $resumen }}</p>
             <p>
                 @if ($confirmada)
                     Tu cita quedó confirmada. Te esperamos con tu vehículo.
                 @else
-                    El taller confirmará tu cita contigo; te enviamos un correo con los detalles.
+                    Tu cita está pendiente de confirmar por cupo: el taller revisará su disponibilidad del día y te confirmará. Te enviamos un correo con los detalles.
                 @endif
             </p>
             <p class="sx-note">La cita corresponde al ingreso de tu vehículo; el tiempo de reparación se confirma tras el diagnóstico.</p>
@@ -69,11 +68,6 @@
                             <x-sitio.icon name="arrow" class="sx-i sx-opt__go" />
                         </label>
                     @endforeach
-                    <label class="sx-opt sx-opt--dx">
-                        <input type="radio" wire:model.live="servicio" value="dx" name="servicio">
-                        <span class="sx-opt__body"><b>No sé qué tiene / Diagnóstico</b><small>Lo revisamos y te decimos</small></span>
-                        <x-sitio.icon name="arrow" class="sx-i sx-opt__go" />
-                    </label>
                 </div>
             @endif
 

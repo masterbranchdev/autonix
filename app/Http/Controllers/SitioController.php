@@ -56,7 +56,9 @@ class SitioController extends Controller
                 'agendable' => (bool) $a->agendable,
                 'nombre' => (string) $a->nombre,
                 'descripcion' => filled($a->descripcion) ? (string) $a->descripcion : null,
-                'precio' => $a->precio > 0 ? '$'.number_format((float) $a->precio, (float) $a->precio == floor((float) $a->precio) ? 0 : 2) : null,
+                'precio' => $a->precio > 0
+                    ? ($a->precio_desde ? 'Desde ' : '').'$'.number_format((float) $a->precio, (float) $a->precio == floor((float) $a->precio) ? 0 : 2)
+                    : null,
                 'duracion' => $a->duracion_minutos ? (int) $a->duracion_minutos : null,
                 'imagen' => SitioPerfil::url($a->imagen),
             ]);

@@ -20,13 +20,18 @@ class Articulo extends Model {
         'imagen',
         'descripcion',
         'duracion_minutos',
+        'cupo_diario',
+        'confirmacion_automatica',
         'visible_en_sitio',
         'agendable',
+        'precio_desde',
     ];
 
     protected $casts = [
         'visible_en_sitio' => 'boolean',
         'agendable' => 'boolean',
+        'precio_desde' => 'boolean',
+        'confirmacion_automatica' => 'boolean',
     ];
 
     protected static function booted(): void

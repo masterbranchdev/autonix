@@ -3,7 +3,7 @@
 <body style="margin:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
 <div style="max-width:560px;margin:0 auto;padding:24px;">
     <div style="background:#fff;border-radius:12px;padding:28px;">
-        <h2 style="margin:0 0 8px;">{{ $cancelada ? ($eraPendiente ? 'Tu cita no pudo ser confirmada' : 'Tu cita fue cancelada') : ($confirmada ? '¡Tu cita está confirmada!' : 'Recibimos tu solicitud de cita') }}</h2>
+        <h2 style="margin:0 0 8px;">{{ $cancelada ? ($eraPendiente ? 'Tu cita no pudo ser confirmada' : 'Tu cita fue cancelada') : ($confirmada ? '¡Tu cita está confirmada!' : 'Tu cita está pendiente de confirmar por cupo') }}</h2>
         <p>Hola {{ \Illuminate\Support\Str::before(trim($cita->nombre), ' ') }},</p>
         <p>
             @if ($cancelada)
@@ -16,7 +16,7 @@
             @elseif ($confirmada)
                 Tu cita en <strong>{{ $taller->nombre_comercial }}</strong> quedó confirmada.
             @else
-                <strong>{{ $taller->nombre_comercial }}</strong> recibió tu solicitud y te confirmará pronto por teléfono o WhatsApp.
+                <strong>{{ $taller->nombre_comercial }}</strong> recibió tu solicitud, pero <strong>tu cita está pendiente de confirmar por cupo</strong>: el taller tiene un número limitado de lugares por día para este tipo de servicio. Te confirmará por teléfono o WhatsApp en cuanto revise su disponibilidad.
             @endif
         </p>
         <table style="width:100%;border-collapse:collapse;font-size:15px;">

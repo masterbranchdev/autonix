@@ -34,7 +34,7 @@ final class AgendarCita
             $agenda = new Disponibilidad($taller);
             $bloques = $agenda->bloques($articulo);
 
-            if (! $agenda->habilitada() || ! $agenda->libre($inicio, $bloques)) {
+            if (! $agenda->habilitada() || ! $agenda->libre($inicio, $bloques, $articulo)) {
                 throw new HorarioNoDisponible('Ese horario ya no está disponible.');
             }
 
@@ -71,7 +71,8 @@ final class AgendarCita
                 'es_diagnostico' => $articulo === null,
                 'inicia_at' => $inicio,
                 'termina_at' => $inicio->addMinutes($agenda->intervalo() * $bloques),
-                'estatus' => $taller->agenda_confirmacion === 'automatica' ? 'Confirmada' : 'Pendiente',
+                // Cada servicio define si se confirma solo; el diagnóstico (sin servicio) sigue la preferencia general del taller.
+                'estatus' => ($articulo !== null ? $articulo->confirmacion_automatica : $taller->agenda_confirmacion === 'automatica') ? 'Confirmada' : 'Pendiente',
                 'origen' => 'sitio',
             ]);
         });

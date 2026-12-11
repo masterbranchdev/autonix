@@ -14,9 +14,14 @@ use Illuminate\Support\Collection;
  * Qué horas se pueden reservar. La cita es el INGRESO del vehículo: ocupa `span` bloques de recepción (cada
  * `agenda_intervalo_min`), no el tiempo que dure la reparación. Un servicio con duración conocida ocupa
  * ceil(duración / intervalo) bloques; sin duración (o diagnóstico) ocupa uno. Cada bloque admite hasta `agenda_capacidad` citas.
+ * Cupos por día: un servicio automático con `cupo_diario` admite como máximo ese número de citas; los servicios NO automáticos
+ * comparten un solo tope (`agenda_cupo_pendientes`) entre todos. Al llenarse, ese día deja de ofrecerse para el servicio.
  */
 final class Disponibilidad
 {
+    /** @var list<int>|null */
+    private ?array $porConfirmar = null;
+
     public function __construct(private readonly Taller $taller) {}
 
     public function intervalo(): int
@@ -55,7 +60,7 @@ final class Disponibilidad
     /**
      * @return array<string, bool> 'Y-m-d' => tiene al menos un hueco, para todos los días del mes
      */
-    public function diasDelMes(CarbonImmutable $mes, int $bloques): array
+    public function diasDelMes(CarbonImmutable $mes, int $bloques, ?Articulo $articulo = null): array
     {
         $inicio = $mes->startOfMonth();
         $fin = $mes->endOfMonth();
@@ -63,7 +68,7 @@ final class Disponibilidad
         $resultado = [];
 
         for ($dia = $inicio; $dia <= $fin; $dia = $dia->addDay()) {
-            $resultado[$dia->toDateString()] = $this->horasEnDia($dia, $bloques, $citas) !== [];
+            $resultado[$dia->toDateString()] = $this->horasEnDia($dia, $bloques, $citas, $articulo) !== [];
         }
 
         return $resultado;
@@ -72,22 +77,63 @@ final class Disponibilidad
     /**
      * @return list<string> horas 'H:i' disponibles ese día
      */
-    public function horas(CarbonImmutable $dia, int $bloques): array
+    public function horas(CarbonImmutable $dia, int $bloques, ?Articulo $articulo = null): array
     {
-        return $this->horasEnDia($dia, $bloques, $this->citas($dia->startOfDay(), $dia->endOfDay()));
+        return $this->horasEnDia($dia, $bloques, $this->citas($dia->startOfDay(), $dia->endOfDay()), $articulo);
     }
 
-    public function libre(CarbonImmutable $inicio, int $bloques): bool
+    public function libre(CarbonImmutable $inicio, int $bloques, ?Articulo $articulo = null): bool
     {
-        return in_array($inicio->format('H:i'), $this->horas($inicio, $bloques), true);
+        return in_array($inicio->format('H:i'), $this->horas($inicio, $bloques, $articulo), true);
+    }
+
+    /** El cupo diario que aplica a este servicio (propio si es automático, compartido si no) ya se llenó ese día. */
+    public function cupoLleno(CarbonImmutable $dia, ?Articulo $articulo, Collection $citas): bool
+    {
+        if ($articulo === null) {
+            return false;
+        }
+
+        $delDia = $citas->filter(fn (Cita $c): bool => $c->inicia_at->isSameDay($dia));
+
+        if ($articulo->confirmacion_automatica) {
+            $cupo = (int) $articulo->cupo_diario;
+
+            return $cupo > 0 && $delDia->where('articulo_id', $articulo->getKey())->count() >= $cupo;
+        }
+
+        $pool = (int) $this->taller->agenda_cupo_pendientes;
+
+        if ($pool <= 0) {
+            return false;
+        }
+
+        $ids = $this->idsPorConfirmar();
+
+        return $delDia->filter(fn (Cita $c): bool => in_array($c->articulo_id, $ids, true))->count() >= $pool;
+    }
+
+    /** @return list<int> servicios del taller sin confirmación automática (los que comparten el cupo común) */
+    private function idsPorConfirmar(): array
+    {
+        return $this->porConfirmar ??= Articulo::query()
+            ->where('taller_id', $this->taller->getKey())
+            ->where('confirmacion_automatica', false)
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
     }
 
     /**
      * @param  Collection<int, Cita>  $citas
      * @return list<string>
      */
-    private function horasEnDia(CarbonImmutable $dia, int $bloques, Collection $citas): array
+    private function horasEnDia(CarbonImmutable $dia, int $bloques, Collection $citas, ?Articulo $articulo = null): array
     {
+        if ($this->cupoLleno($dia, $articulo, $citas)) {
+            return [];
+        }
+
         if ($dia->startOfDay()->lt(CarbonImmutable::today()) || $dia->startOfDay()->gt($this->ultimoDia())) {
             return [];
         }
@@ -139,6 +185,6 @@ final class Disponibilidad
             ->whereIn('estatus', Cita::ESTATUS_ACTIVOS)
             ->where('inicia_at', '<', $hasta)
             ->where('termina_at', '>', $desde)
-            ->get(['id', 'inicia_at', 'termina_at']);
+            ->get(['id', 'articulo_id', 'inicia_at', 'termina_at']);
     }
 }

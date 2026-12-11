@@ -20,7 +20,7 @@ class CitaRecibidaMail extends Mailable
         $estado = match ($this->cita->estatus) {
             'Confirmada' => 'confirmada',
             'Cancelada' => $this->eraPendiente ? 'no confirmada (cancelada)' : 'cancelada',
-            default => 'recibida',
+            default => 'registrada como pendiente de confirmar por cupo',
         };
 
         return new Envelope(subject: "Tu cita en {$this->cita->taller->nombre_comercial} fue {$estado}");

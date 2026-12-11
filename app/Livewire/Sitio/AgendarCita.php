@@ -22,7 +22,7 @@ class AgendarCita extends Component
     #[Locked]
     public int $tallerId;
 
-    /** 'dx' = No sé qué tiene / Diagnóstico; vacío = aún no elige. */
+    /** Id del servicio del catálogo; vacío = aún no elige. */
     public string $servicio = '';
 
     public string $mes = '';
@@ -95,7 +95,7 @@ class AgendarCita extends Component
     {
         $dia = $this->parseDia($fecha);
 
-        if ($dia !== null && $this->agenda()->horas($dia, $this->bloques()) !== []) {
+        if ($dia !== null && $this->agenda()->horas($dia, $this->bloques(), $this->articulo()) !== []) {
             $this->fecha = $dia->toDateString();
             $this->hora = '';
         }
@@ -105,7 +105,7 @@ class AgendarCita extends Component
     {
         $dia = $this->parseDia($this->fecha);
 
-        if ($dia !== null && in_array($hora, $this->agenda()->horas($dia, $this->bloques()), true)) {
+        if ($dia !== null && in_array($hora, $this->agenda()->horas($dia, $this->bloques(), $this->articulo()), true)) {
             $this->hora = $hora;
         }
     }
@@ -145,7 +145,7 @@ class AgendarCita extends Component
 
         RateLimiter::hit($llave, 3600);
 
-        if ($this->servicio !== 'dx' && $this->articulo() === null) {
+        if ($this->articulo() === null) {
             $this->addError('servicio', 'Elige un servicio válido.');
 
             return;
@@ -185,8 +185,8 @@ class AgendarCita extends Component
             'servicios' => $this->servicios(),
             'listo' => $this->servicio !== '',
             'mesActual' => $mes,
-            'dias' => $this->servicio !== '' ? $agenda->diasDelMes($mes, $bloques) : [],
-            'horas' => $dia !== null && $this->servicio !== '' ? $agenda->horas($dia, $bloques) : [],
+            'dias' => $this->servicio !== '' ? $agenda->diasDelMes($mes, $bloques, $this->articulo()) : [],
+            'horas' => $dia !== null && $this->servicio !== '' ? $agenda->horas($dia, $bloques, $this->articulo()) : [],
             'puedeRetroceder' => $mes->gt(CarbonImmutable::today()->startOfMonth()),
             'puedeAvanzar' => $mes->addMonth()->lte($agenda->ultimoDia()),
         ]);
@@ -239,7 +239,7 @@ class AgendarCita extends Component
 
     private function articulo(): ?Articulo
     {
-        if ($this->servicio === '' || $this->servicio === 'dx') {
+        if ($this->servicio === '' || ! ctype_digit($this->servicio)) {
             return null;
         }
 
