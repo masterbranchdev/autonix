@@ -320,6 +320,62 @@ class SitioPublicoTest extends TestCase
 
     // --- Componente público --------------------------------------------------------------------------------------
 
+    public function test_known_phone_with_stored_email_skips_email_and_shows_only_masked_info(): void
+    {
+        $taller = $this->taller();
+        $servicio = $this->servicio($taller);
+        Cliente::create(['taller_id' => $taller->id, 'nombre' => 'Ana Registrada', 'telefono' => '8112345678', 'correo' => 'ana.real@example.com']);
+        $lunes = $this->proximoLunes();
+
+        Livewire::test(AgendarCitaComponent::class, ['tallerId' => $taller->id])
+            ->set('servicio', (string) $servicio->id)
+            ->call('elegirFecha', $lunes->toDateString())
+            ->call('elegirHora', '10:00')
+            ->set('nombre', 'Ana')->set('telefono', '8112345678')
+            ->assertSet('conocido', ['nombre' => 'A··· R···', 'correo' => 'an···@e···.com'])
+            ->assertDontSee('ana.real@example.com')
+            ->assertDontSee('Ana Registrada')
+            ->call('agendar')
+            ->assertHasNoErrors()
+            ->assertSet('agendada', true);
+
+        $this->assertSame('ana.real@example.com', Cita::sole()->correo);
+    }
+
+    public function test_unknown_phone_still_requires_email(): void
+    {
+        $taller = $this->taller();
+        $servicio = $this->servicio($taller);
+        Cliente::create(['taller_id' => $taller->id, 'nombre' => 'Ana', 'telefono' => '8112345678', 'correo' => 'ana@example.com']);
+        $lunes = $this->proximoLunes();
+
+        Livewire::test(AgendarCitaComponent::class, ['tallerId' => $taller->id])
+            ->set('servicio', (string) $servicio->id)
+            ->call('elegirFecha', $lunes->toDateString())
+            ->call('elegirHora', '10:00')
+            ->set('nombre', 'Luis')->set('telefono', '5599998888')
+            ->assertSet('conocido', null)
+            ->call('agendar')
+            ->assertHasErrors('correo');
+    }
+
+    public function test_known_client_without_stored_email_must_provide_one(): void
+    {
+        $taller = $this->taller();
+        $servicio = $this->servicio($taller);
+        Cliente::create(['taller_id' => $taller->id, 'nombre' => 'Ana', 'telefono' => '8112345678']);
+        $lunes = $this->proximoLunes();
+
+        Livewire::test(AgendarCitaComponent::class, ['tallerId' => $taller->id])
+            ->set('servicio', (string) $servicio->id)
+            ->call('elegirFecha', $lunes->toDateString())
+            ->call('elegirHora', '10:00')
+            ->set('nombre', 'Ana')->set('telefono', '8112345678')
+            ->assertSet('conocido', null)
+            ->call('agendar')
+            ->assertHasErrors('correo');
+    }
+
     public function test_component_books_an_appointment_and_reveals_nothing_about_clients(): void
     {
         $taller = $this->taller();

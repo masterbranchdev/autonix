@@ -145,11 +145,17 @@
                         <input id="sx-tel" type="tel" inputmode="tel" wire:model.live.debounce.600ms="telefono" autocomplete="tel" @error('telefono') aria-invalid="true" @enderror>
                         @error('telefono') <p class="sx-error" role="alert">{{ $message }}</p> @enderror
                     </div>
-                    <div class="sx-field sx-field--wide">
-                        <label for="sx-correo">Correo electrónico * <small>te enviamos la confirmación</small></label>
-                        <input id="sx-correo" type="email" inputmode="email" wire:model="correo" autocomplete="email" @error('correo') aria-invalid="true" @enderror>
-                        @error('correo') <p class="sx-error" role="alert">{{ $message }}</p> @enderror
-                    </div>
+                    @if ($conocido)
+                        <div class="sx-field sx-field--wide sx-known" role="status">
+                            <p><b>¡Te reconocemos, {{ $conocido['nombre'] }}!</b> Enviaremos la confirmación a <b>{{ $conocido['correo'] }}</b>, no necesitas escribir tu correo.</p>
+                        </div>
+                    @else
+                        <div class="sx-field sx-field--wide">
+                            <label for="sx-correo">Correo electrónico * <small>te enviamos la confirmación</small></label>
+                            <input id="sx-correo" type="email" inputmode="email" wire:model="correo" autocomplete="email" @error('correo') aria-invalid="true" @enderror>
+                            @error('correo') <p class="sx-error" role="alert">{{ $message }}</p> @enderror
+                        </div>
+                    @endif
                     @if ($vehiculos !== [])
                         <div class="sx-field sx-field--wide">
                             <label for="sx-vehiculo">¿Qué vehículo ingresará?</label>

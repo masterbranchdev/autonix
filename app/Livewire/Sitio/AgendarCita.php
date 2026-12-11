@@ -45,6 +45,9 @@ class AgendarCita extends Component
     /** Vehículos encontrados por teléfono (solo etiquetas parciales). Se revalida el id al guardar. @var list<array{id: int, etiqueta: string}> */
     public array $vehiculos = [];
 
+    /** Cliente ya registrado con ese teléfono y con correo guardado: solo etiquetas parciales, nunca el correo real. @var array{nombre: string, correo: string}|null */
+    public ?array $conocido = null;
+
     /** Señuelo anti-bots: un humano no lo ve ni lo llena. */
     public string $sitioWeb = '';
 
@@ -115,13 +118,16 @@ class AgendarCita extends Component
             return;
         }
 
+        // Se revalida en el servidor: el correo del CRM solo exime si el teléfono sigue coincidiendo con un cliente único.
+        $correoGuardado = app(CrearCita::class)->correoRegistrado($this->taller(), $this->telefono);
+
         $datos = $this->validate([
             'servicio' => ['required', 'string'],
             'fecha' => ['required', 'date_format:Y-m-d'],
             'hora' => ['required', 'date_format:H:i'],
             'nombre' => ['required', 'string', 'min:2', 'max:100'],
             'telefono' => ['required', 'string', 'regex:/^[0-9+()\-\s]{10,20}$/'],
-            'correo' => ['required', 'email:rfc', 'max:120'],
+            'correo' => [$correoGuardado !== null ? 'nullable' : 'required', 'email:rfc', 'max:120'],
             'notas' => ['nullable', 'string', 'max:500'],
             'vehiculo' => ['nullable', 'string', 'max:10'],
         ], [], [
@@ -152,7 +158,7 @@ class AgendarCita extends Component
             $cita = app(CrearCita::class)->crear($taller, $this->articulo(), $inicio, [
                 'nombre' => trim($datos['nombre']),
                 'telefono' => trim($datos['telefono']),
-                'correo' => trim($datos['correo']),
+                'correo' => $correoGuardado ?? trim($datos['correo']),
                 'vehiculo_id' => ctype_digit($this->vehiculo) ? (int) $this->vehiculo : null,
                 'notas' => filled($datos['notas']) ? trim($datos['notas']) : null,
             ]);
@@ -200,6 +206,15 @@ class AgendarCita extends Component
     {
         $this->reset('vehiculo');
         $this->vehiculos = $this->buscarVehiculos();
+        $this->conocido = $this->vehiculos !== [] || $this->telefonoCompleto()
+            ? app(CrearCita::class)->perfilParcial($this->taller(), $this->telefono)
+            : null;
+        $this->resetErrorBag('correo');
+    }
+
+    private function telefonoCompleto(): bool
+    {
+        return strlen((string) preg_replace('/\D+/', '', $this->telefono)) >= 10;
     }
 
     /** @return list<array{id: int, etiqueta: string}> */

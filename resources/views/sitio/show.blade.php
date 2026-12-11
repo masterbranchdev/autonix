@@ -14,28 +14,12 @@
         default => ['href' => '#contacto', 'label' => 'Contáctanos', 'externo' => false],
     };
 
-    // Imagen para "Nosotros" y cierre: se intenta variar respecto del hero cuando hay varias fotos.
-    $fotos = array_values(array_unique(array_filter([$portada, ...$galeria, ...$servicios->pluck('imagen')->all()])));
-    $imgNosotros = $fotos[1] ?? $fotos[0] ?? null;
-    $imgCierre = $fotos[2] ?? $fotos[0] ?? null;
-
-    // Descripción en bloques cortos: por párrafos; si es un solo bloque, por frases agrupadas de dos en dos.
-    $bloques = [];
-    if (filled($taller->sitio_descripcion)) {
-        $bloques = array_values(array_filter(array_map('trim', preg_split('/\R+/u', (string) $taller->sitio_descripcion))));
-        if (count($bloques) === 1 && mb_strlen($bloques[0]) > 160) {
-            $frases = preg_split('/(?<=[.!?])\s+/u', $bloques[0], -1, PREG_SPLIT_NO_EMPTY);
-            $bloques = array_map(fn (array $par): string => implode(' ', $par), array_chunk($frases, 2));
-        }
-    }
-    $tieneNosotros = $bloques !== [];
-
     $tieneContacto = $taller->domicilio || $taller->telefono || $whatsappUrl || $horarioTexto || $semanal !== [] || $redes || $mapaEmbed;
 
     $nav = array_filter([
         ['#inicio', 'Inicio', true],
         ['#servicios', 'Servicios', $servicios->isNotEmpty()],
-        ['#nosotros', 'Nosotros', $tieneNosotros],
+        ['#galeria', 'Galería', count($galeria) > 1],
         ['#contacto', 'Contacto', (bool) $tieneContacto],
     ], fn (array $i): bool => $i[2]);
 
@@ -96,7 +80,7 @@
 <a class="sx-skip" href="#contenido">Saltar al contenido</a>
 
 {{-- ───────────── Navegación ───────────── --}}
-<header class="sx-nav" data-nav>
+<header class="sx-nav sx-nav--light" data-nav>
     <div class="sx-nav__bar sx-wrap">
         <a href="#inicio" class="sx-brand" aria-label="{{ $nombre }}, ir al inicio">
             @if ($logo)<img src="{{ $logo }}" alt="" class="sx-brand__logo" width="40" height="40" decoding="async">@endif
@@ -139,108 +123,108 @@
 <main id="contenido">
 
     {{-- ───────────── Hero ───────────── --}}
-    <section id="inicio" class="sx-hero sx-dark" data-hero>
-        @if ($heroImagen)
-            <div class="sx-hero__media" data-scrub="top">
-                <div class="sx-hero__px"><img src="{{ $heroImagen }}" alt="" fetchpriority="high" decoding="async"></div>
-            </div>
-        @else
-            <div class="sx-hero__fallback" aria-hidden="true"><span></span></div>
-        @endif
-        <div class="sx-hero__shade" aria-hidden="true"></div>
-
+    <section id="inicio" class="sx-hero sx-light {{ $heroImagen ? '' : 'sx-hero--solo' }}" data-hero>
         <div class="sx-wrap sx-hero__inner">
-            <p class="sx-eyebrow" data-reveal style="--d: .15s">
+            <div class="sx-hero__copy">
                 @if ($estado['known'])
-                    <span class="sx-dot {{ $estado['open'] ? 'is-open' : '' }}" aria-hidden="true"></span>
-                    <span>{{ $estado['open'] ? 'Abierto ahora' : 'Cerrado ahora' }}</span><span class="sx-sep" aria-hidden="true"></span>
+                    <p class="sx-status" data-reveal style="--d: .1s">
+                        <span class="sx-dot {{ $estado['open'] ? 'is-open' : '' }}" aria-hidden="true"></span>
+                        <b>{{ $estado['open'] ? 'Abierto ahora' : 'Cerrado ahora' }}</b><span class="sx-sep" aria-hidden="true"></span>{{ $estado['today'] }}
+                    </p>
                 @endif
-                <span>{{ $nombre }}</span>
-            </p>
 
-            <x-sitio.mask tag="h1" class="sx-display" text="Precisión en cada servicio. [[Confianza en cada kilómetro.]]" :delay="250" />
+                <x-sitio.mask tag="h1" class="sx-display" :text="$nombre" :delay="200" />
 
-            <p class="sx-lede" data-reveal style="--d: .75s">Mantenimiento y reparación automotriz con la calidad que tu vehículo merece.</p>
+                <p class="sx-lede" data-reveal style="--d: .5s">
+                    {{ filled($taller->sitio_descripcion) ? $taller->sitio_descripcion : 'Mantenimiento y reparación automotriz con la calidad que tu vehículo merece.' }}
+                </p>
 
-            <div class="sx-actions" data-reveal style="--d: .9s">
-                <a href="{{ $cta['href'] }}" @if ($cta['externo']) target="_blank" rel="noopener" @endif class="sx-btn">
-                    <span>{{ $cta['label'] }}</span><x-sitio.icon name="arrow" />
-                </a>
-                @if ($servicios->isNotEmpty())
-                    <a href="#servicios" class="sx-btn sx-btn--ghost"><span>Explorar servicios</span></a>
-                @elseif ($mapaLink)
-                    <a href="#contacto" class="sx-btn sx-btn--ghost"><span>Cómo llegar</span></a>
+                <div class="sx-actions" data-reveal style="--d: .65s">
+                    <a href="{{ $cta['href'] }}" @if ($cta['externo']) target="_blank" rel="noopener" @endif class="sx-btn">
+                        <span>{{ $cta['label'] }}</span><x-sitio.icon name="arrow" />
+                    </a>
+                    @if ($servicios->isNotEmpty())
+                        <a href="#servicios" class="sx-btn sx-btn--ghost"><span>Ver servicios</span></a>
+                    @elseif ($mapaLink)
+                        <a href="#contacto" class="sx-btn sx-btn--ghost"><span>Cómo llegar</span></a>
+                    @endif
+                </div>
+
+                @if ($redes)
+                    <ul class="sx-social sx-social--pills" aria-label="Redes sociales" data-reveal style="--d: .8s">
+                        @foreach ($redes as $red => $url)
+                            <li><a href="{{ $url }}" target="_blank" rel="noopener noreferrer"><x-sitio.icon :name="$red" /><span>{{ ucfirst(str_replace('_', ' ', $red)) }}</span></a></li>
+                        @endforeach
+                    </ul>
                 @endif
             </div>
+
+            @if ($heroImagen)
+                <div class="sx-hero__visual" data-reveal style="--d: .3s">
+                    <img src="{{ $heroImagen }}" alt="{{ $nombre }}" fetchpriority="high" decoding="async">
+                </div>
+            @endif
         </div>
-
-        <a href="#confianza" class="sx-scrollcue" aria-label="Desplazarse hacia abajo" data-reveal style="--d: 1.3s">
-            <span>Desliza</span><i aria-hidden="true"></i>
-        </a>
     </section>
 
-    {{-- ───────────── Franja de confianza ───────────── --}}
-    <section id="confianza" class="sx-trust sx-light" aria-label="Lo que ofrecemos">
-        <ul class="sx-wrap sx-trust__list">
-            @foreach ([
-                ['wrench', 'Mantenimiento preventivo', 'Cuida tu vehículo antes de que falle.'],
-                ['gauge', 'Diagnóstico automotriz', 'Identificamos la causa antes de reparar.'],
-                ['user', 'Atención personalizada', 'Trato directo y claro en cada visita.'],
-                ['shield', 'Seguridad y confianza', 'Tu vehículo y tu tranquilidad, primero.'],
-            ] as $k => [$icono, $titulo, $texto])
-                <li data-reveal style="--d: {{ $k * 0.08 }}s">
-                    <x-sitio.icon :name="$icono" class="sx-i sx-i--lg" />
-                    <h2>{{ $titulo }}</h2>
-                    <p>{{ $texto }}</p>
-                </li>
-            @endforeach
-        </ul>
-    </section>
+    {{-- ───────────── Datos rápidos ───────────── --}}
+    @if (($estado['known'] ?? false) || $taller->domicilio || $taller->telefono)
+        <section id="confianza" class="sx-light sx-factsbar" aria-label="Datos de contacto">
+            <div class="sx-wrap sx-factsbar__list">
+                @if ($estado['known'])
+                    <div class="sx-fact" data-reveal>
+                        <span class="sx-fact__ic"><x-sitio.icon name="clock" /></span>
+                        <div><b>{{ $estado['open'] ? 'Abierto ahora' : 'Cerrado ahora' }}</b><small>{{ $estado['today'] }}</small></div>
+                    </div>
+                @endif
+                @if ($taller->domicilio)
+                    <div class="sx-fact" data-reveal style="--d: .08s">
+                        <span class="sx-fact__ic"><x-sitio.icon name="pin" /></span>
+                        <div><b>{{ $taller->domicilio }}</b><small>Dirección</small></div>
+                    </div>
+                @endif
+                @if ($taller->telefono)
+                    <a class="sx-fact" href="tel:{{ $telefonoLimpio }}" data-reveal style="--d: .16s">
+                        <span class="sx-fact__ic"><x-sitio.icon name="phone" /></span>
+                        <div><b>{{ $taller->telefono }}</b><small>Llamar</small></div>
+                    </a>
+                @endif
+            </div>
+        </section>
+    @endif
 
     {{-- ───────────── Catálogo de servicios ───────────── --}}
     @if ($servicios->isNotEmpty())
-        @php $destacado = $servicios->count() <= 4; @endphp
-        <section id="servicios" class="sx-services sx-dark">
+        <section id="servicios" class="sx-services sx-light">
             <div class="sx-wrap">
                 <header class="sx-head">
-                    <p class="sx-kicker" data-reveal>Servicios</p>
-                    <x-sitio.mask class="sx-h2" text="Lo que hacemos, [[hecho con precisión.]]" />
-                    <p class="sx-head__note" data-reveal style="--d: .2s">
-                        {{ $servicios->count() }} {{ $servicios->count() === 1 ? 'servicio disponible' : 'servicios disponibles' }}.
-                        Consulta el detalle o agenda directamente el que necesitas.
-                    </p>
+                    <p class="sx-kicker" data-reveal>Lo que hacemos</p>
+                    <x-sitio.mask class="sx-h2" text="Servicios" />
                 </header>
 
-                <div class="{{ $destacado ? 'sx-features' : 'sx-grid' }}">
+                <div class="sx-list" data-reveal>
                     @foreach ($servicios as $n => $s)
                         @php
-                            $extracto = Str::limit(preg_replace('/\s+/u', ' ', (string) $s['descripcion']), $destacado ? 220 : 130);
+                            $extracto = Str::limit(preg_replace('/\s+/u', ' ', (string) $s['descripcion']), 160);
                             $agendar = $usaCalendario && $s['agendable'];
                             $indice = str_pad((string) ($n + 1), 2, '0', STR_PAD_LEFT);
                         @endphp
-                        <article class="{{ $destacado ? 'sx-feature' : 'sx-tile' }}" data-reveal style="--d: {{ $destacado ? 0 : ($n % 3) * 0.1 }}s">
-                            <div class="sx-media" data-scrub>
-                                @if ($s['imagen'])
-                                    <div class="sx-px"><img src="{{ $s['imagen'] }}" alt="{{ $s['nombre'] }}" loading="lazy" decoding="async"></div>
-                                @else
-                                    <div class="sx-media__empty" aria-hidden="true"><x-sitio.icon name="car" class="sx-i sx-i--xl" /><span>{{ $indice }}</span></div>
-                                @endif
-                            </div>
-                            <div class="sx-svc">
-                                <span class="sx-svc__n" aria-hidden="true">{{ $indice }}</span>
-                                <h3 class="sx-svc__title">{{ $s['nombre'] }}</h3>
-                                @if ($extracto !== '')<p class="sx-svc__text">{{ $extracto }}</p>@endif
-                                <div class="sx-svc__meta">
-                                    @if ($s['precio'])<span class="sx-price">{{ $s['precio'] }}</span>@endif
-                                    <span class="sx-dur"><x-sitio.icon name="clock" />{{ $s['duracion'] ? "~{$s['duracion']} min" : 'Duración por definir tras diagnóstico' }}</span>
-                                </div>
-                                <div class="sx-svc__actions">
-                                    @if ($agendar)
-                                        <button type="button" class="sx-btn sx-btn--sm" data-agendar="{{ $s['id'] }}"><span>Agendar</span><x-sitio.icon name="arrow" /></button>
-                                    @endif
+                        <article class="sx-row">
+                            @if ($s['imagen'])
+                                <img class="sx-row__img" src="{{ $s['imagen'] }}" alt="{{ $s['nombre'] }}" loading="lazy" decoding="async" width="72" height="72">
+                            @endif
+                            <div class="sx-row__txt">
+                                <h3 class="sx-row__title">{{ $s['nombre'] }}</h3>
+                                @if ($extracto !== '')<p class="sx-row__text">{{ $extracto }}</p>@endif
+                                <div class="sx-row__meta">
+                                    @if ($s['duracion'])<span class="sx-dur"><x-sitio.icon name="clock" />{{ $s['duracion'] }} min</span>@endif
                                     <button type="button" class="sx-textbtn sx-link" data-detalle="{{ $n }}" aria-haspopup="dialog">Ver detalles</button>
+                                    @if ($agendar)
+                                        <button type="button" class="sx-textbtn sx-link" data-agendar="{{ $s['id'] }}">Agendar</button>
+                                    @endif
                                 </div>
                             </div>
+                            @if ($s['precio'])<span class="sx-row__price">{{ $s['precio'] }}</span>@endif
 
                             <template data-svc="{{ $n }}">
                                 <div class="sx-modal__media">
@@ -263,34 +247,9 @@
                         </article>
                     @endforeach
                 </div>
-            </div>
-        </section>
-    @endif
 
-    {{-- ───────────── Nosotros ───────────── --}}
-    @if ($tieneNosotros)
-        <section id="nosotros" class="sx-about sx-light" data-scrub>
-            <div class="sx-wrap sx-about__grid">
-                <div class="sx-about__media">
-                    @if ($imgNosotros)
-                        <div class="sx-about__frame"><img src="{{ $imgNosotros }}" alt="" loading="lazy" decoding="async"></div>
-                    @else
-                        <div class="sx-about__frame sx-about__frame--empty" aria-hidden="true">
-                            @if ($logo)<img src="{{ $logo }}" alt="" class="sx-about__logo">@else<x-sitio.icon name="car" class="sx-i sx-i--xl" />@endif
-                        </div>
-                    @endif
-                </div>
-                <div class="sx-about__copy">
-                    <p class="sx-kicker" data-reveal>Nosotros</p>
-                    <x-sitio.mask class="sx-h2" :text="'Conoce [['.$nombre.'.]]'" />
-                    <p class="sx-lead" data-reveal>{{ $bloques[0] }}</p>
-                    @if (count($bloques) > 1)
-                        <div class="sx-about__blocks">
-                            @foreach (array_slice($bloques, 1, 6) as $k => $bloque)
-                                <p data-reveal style="--d: {{ ($k % 2) * 0.1 }}s"><b aria-hidden="true">{{ str_pad((string) ($k + 2), 2, '0', STR_PAD_LEFT) }}</b>{{ $bloque }}</p>
-                            @endforeach
-                        </div>
-                    @endif
+                <div class="sx-more" data-reveal>
+                    <a href="{{ $cta['href'] }}" @if ($cta['externo']) target="_blank" rel="noopener" @endif class="sx-btn"><span>{{ $cta['label'] }}</span><x-sitio.icon name="arrow" /></a>
                 </div>
             </div>
         </section>
@@ -298,10 +257,10 @@
 
     {{-- ───────────── Galería ───────────── --}}
     @if (count($galeria) > 1)
-        <section id="galeria" class="sx-gallery sx-dark" aria-label="Galería">
+        <section id="galeria" class="sx-gallery sx-light" aria-label="Galería">
             <div class="sx-wrap">
                 <header class="sx-head sx-head--row">
-                    <x-sitio.mask class="sx-h2" text="El taller, [[por dentro.]]" />
+                    <x-sitio.mask class="sx-h2" text="Nuestro trabajo" />
                     <p class="sx-head__note" data-reveal>Desliza para ver más</p>
                 </header>
             </div>
@@ -412,20 +371,18 @@
     @endif
 
     {{-- ───────────── Cierre comercial ───────────── --}}
-    <section class="sx-close sx-dark" data-scrub aria-labelledby="sx-close-title">
-        @if ($imgCierre)
-            <div class="sx-close__media" aria-hidden="true"><div class="sx-close__px"><img src="{{ $imgCierre }}" alt="" loading="lazy" decoding="async"></div></div>
-        @endif
-        <div class="sx-close__shade" aria-hidden="true"></div>
-        <div class="sx-wrap sx-close__inner">
-            <x-sitio.mask tag="h2" id="sx-close-title" class="sx-display sx-display--md" text="Tu vehículo merece estar en las [[mejores manos.]]" />
-            <p class="sx-lede" data-reveal>
-                {{ $usaCalendario ? 'Reserva tu próximo servicio y conduce con tranquilidad.' : 'Escríbenos o visítanos y conduce con tranquilidad.' }}
-            </p>
-            <div class="sx-actions" data-reveal style="--d: .15s">
-                <a href="{{ $cta['href'] }}" @if ($cta['externo']) target="_blank" rel="noopener" @endif class="sx-btn sx-btn--lg">
-                    <span>{{ $cta['label'] }}</span><x-sitio.icon name="arrow" />
-                </a>
+    <section class="sx-close sx-light" aria-labelledby="sx-close-title">
+        <div class="sx-wrap">
+            <div class="sx-close__card" data-reveal>
+                <x-sitio.mask tag="h2" id="sx-close-title" class="sx-h2" text="Reserva tu próximo servicio" />
+                <p class="sx-lede">
+                    {{ $usaCalendario ? 'Elige tu horario en un minuto, sin llamadas ni esperas.' : 'Escríbenos o visítanos y conduce con tranquilidad.' }}
+                </p>
+                <div class="sx-actions">
+                    <a href="{{ $cta['href'] }}" @if ($cta['externo']) target="_blank" rel="noopener" @endif class="sx-btn sx-btn--lg">
+                        <span>{{ $cta['label'] }}</span><x-sitio.icon name="arrow" />
+                    </a>
+                </div>
             </div>
         </div>
     </section>

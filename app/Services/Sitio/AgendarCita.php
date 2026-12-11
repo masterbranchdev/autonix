@@ -139,6 +139,42 @@ final class AgendarCita
             ->all();
     }
 
+    /** Correo válido guardado en el CRM para el cliente con ese teléfono; nunca sale del servidor. */
+    public function correoRegistrado(Taller $taller, string $telefono): ?string
+    {
+        $correo = trim((string) $this->clienteDe($taller, $telefono)?->correo);
+
+        return filter_var($correo, FILTER_VALIDATE_EMAIL) !== false ? strtolower($correo) : null;
+    }
+
+    /**
+     * Datos parciales del cliente para mostrarle al visitante que lo reconocimos (iniciales y correo enmascarado).
+     *
+     * @return array{nombre: string, correo: string}|null null si no hay cliente inequívoco con correo guardado
+     */
+    public function perfilParcial(Taller $taller, string $telefono): ?array
+    {
+        $cliente = $this->clienteDe($taller, $telefono);
+        $correo = $this->correoRegistrado($taller, $telefono);
+
+        if ($cliente === null || $correo === null) {
+            return null;
+        }
+
+        $nombre = collect(preg_split('/\s+/u', trim((string) $cliente->nombre), -1, PREG_SPLIT_NO_EMPTY))
+            ->map(fn (string $p): string => mb_substr($p, 0, 1).'···')
+            ->implode(' ');
+
+        [$local, $dominio] = explode('@', $correo, 2);
+        $punto = strrpos($dominio, '.');
+        $tld = $punto !== false ? substr($dominio, $punto) : '';
+
+        return [
+            'nombre' => $nombre,
+            'correo' => mb_substr($local, 0, 2).'···@'.mb_substr($dominio, 0, 1).'···'.$tld,
+        ];
+    }
+
     /** Cliente inequívoco con ese teléfono en este taller. */
     private function clienteDe(Taller $taller, string $telefono): ?Cliente
     {
