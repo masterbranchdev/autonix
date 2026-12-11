@@ -116,6 +116,9 @@ class PerfilTaller extends Page
                                 $plus = $taller->recordatorios_activo
                                     ? '<p style="font-size: 0.875rem; color: #6b7280; margin-bottom: 0.5rem;">Plus: <strong style="color: #065f46;">📲 Recordatorios WhatsApp</strong> (' . $taller->mensajesDelMes() . ' / ' . $taller->tope_mensajes_mensual . ' mensajes este mes)</p>'
                                     : '';
+                                if ($taller->sitio_activo) {
+                                    $plus .= '<p style="font-size: 0.875rem; color: #6b7280; margin-bottom: 0.5rem;">Plus: <strong style="color: #065f46;">🌐 Sitio web y citas en línea</strong></p>';
+                                }
 
                                 $mensaje = urlencode("Hola equipo de Syntaro, quiero renovar mi suscripción de Autonix. Mi taller es: {$taller->nombre_comercial}");
                                 $whatsappUrl = "https://wa.me/528148234023?text={$mensaje}";
