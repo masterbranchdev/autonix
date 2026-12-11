@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\PermissionRegistrar;
 
 return new class extends Migration
 {
@@ -40,6 +41,8 @@ return new class extends Migration
                 DB::table('role_has_permissions')->insertOrIgnore(['permission_id' => $permisoId, 'role_id' => $rolId]);
             }
         }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
     public function down(): void
@@ -48,5 +51,7 @@ return new class extends Migration
 
         DB::table('role_has_permissions')->whereIn('permission_id', $ids)->delete();
         DB::table('permissions')->whereIn('id', $ids)->delete();
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 };
